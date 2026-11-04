@@ -12,7 +12,8 @@
     "currentStock": 4500,
     "minimumStock": 1000,
     "warehouseLocation": "Bodega 1 - Materias Primas",
-    "unitCostCOP": 9800
+    "unitCostCOP": 9800,
+    "pucAccount": "140501 - Inventario Materias Primas"
   },
   {
     "id": "inv-002",
@@ -27,7 +28,8 @@
     "currentStock": 2800,
     "minimumStock": 800,
     "warehouseLocation": "Bodega 1 - Materias Primas",
-    "unitCostCOP": 12400
+    "unitCostCOP": 12400,
+    "pucAccount": "140501 - Inventario Materias Primas"
   },
   {
     "id": "inv-003",
@@ -42,7 +44,8 @@
     "currentStock": 600,
     "minimumStock": 250,
     "warehouseLocation": "Bodega 1 - Materias Primas",
-    "unitCostCOP": 16500
+    "unitCostCOP": 16500,
+    "pucAccount": "140501 - Inventario Materias Primas"
   },
   {
     "id": "inv-004",
@@ -57,7 +60,8 @@
     "currentStock": 1250,
     "minimumStock": 300,
     "warehouseLocation": "Bodega 1 - Materias Primas",
-    "unitCostCOP": 10200
+    "unitCostCOP": 10200,
+    "pucAccount": "140501 - Inventario Materias Primas"
   },
   {
     "id": "inv-005",
@@ -72,7 +76,8 @@
     "currentStock": 14000,
     "minimumStock": 3000,
     "warehouseLocation": "Bodega 2 - Insumos Menores",
-    "unitCostCOP": 220
+    "unitCostCOP": 220,
+    "pucAccount": "140501 - Inventario Insumos"
   },
   {
     "id": "inv-006",
@@ -87,7 +92,8 @@
     "currentStock": 84,
     "minimumStock": 20,
     "warehouseLocation": "Bodega 2 - Insumos Químicos",
-    "unitCostCOP": 68000
+    "unitCostCOP": 68000,
+    "pucAccount": "140501 - Inventario Insumos"
   },
   {
     "id": "inv-007",
@@ -102,7 +108,8 @@
     "currentStock": 1820,
     "minimumStock": 500,
     "warehouseLocation": "Bodega 3 - Despachos",
-    "unitCostCOP": 4150
+    "unitCostCOP": 4150,
+    "pucAccount": "143005 - Inventario Producto Terminado"
   },
   {
     "id": "inv-008",
@@ -117,7 +124,8 @@
     "currentStock": 145,
     "minimumStock": 40,
     "warehouseLocation": "Bodega 3 - Despachos Especiales",
-    "unitCostCOP": 74000
+    "unitCostCOP": 74000,
+    "pucAccount": "143005 - Inventario Producto Terminado"
   },
   {
     "id": "inv-009",
@@ -132,7 +140,8 @@
     "currentStock": 3200,
     "minimumStock": 800,
     "warehouseLocation": "Bodega 3 - Despachos",
-    "unitCostCOP": 850
+    "unitCostCOP": 850,
+    "pucAccount": "143005 - Inventario Producto Terminado"
   },
   {
     "id": "inv-010",
@@ -147,7 +156,8 @@
     "currentStock": 960,
     "minimumStock": 300,
     "warehouseLocation": "Bodega 3 - Despachos",
-    "unitCostCOP": 5200
+    "unitCostCOP": 5200,
+    "pucAccount": "143005 - Inventario Producto Terminado"
   },
   {
     "id": "inv-011",
@@ -194,6 +204,39 @@
     "currentStock": 220,
     "minimumStock": 200,
     "warehouseLocation": "Bodega 1 - Materias Primas",
-    "unitCostCOP": 180
+    "unitCostCOP": 180,
+    "pucAccount": "140501 - Inventario Materias Primas"
+  },
+  {
+    "id": "inv-014",
+    "sku": "INS-COL-001",
+    "name": "Colorante Rojo Óxido para Velas Liposolubles",
+    "category": "Insumo",
+    "baseUnit": "kg",
+    "commercialPresentation": "Bolsa termosellada x 1 kg",
+    "baseUnitEquivalent": 1,
+    "batchNumber": "LOT-INS-2026-031",
+    "productionDate": "2026-02-01T00:00:00.000Z",
+    "currentStock": 12,
+    "minimumStock": 5,
+    "warehouseLocation": "Bodega 2 - Insumos Químicos",
+    "unitCostCOP": 85000,
+    "pucAccount": "140501 - Inventario Insumos"
+  },
+  {
+    "id": "inv-015",
+    "sku": "INS-EMP-CAJA",
+    "name": "Caja de Cartón Microcorrugado 30x20x15 cm",
+    "category": "Insumo",
+    "baseUnit": "unidad",
+    "commercialPresentation": "Paquete x 50 unidades",
+    "baseUnitEquivalent": 50,
+    "batchNumber": "LOT-INS-2026-044",
+    "productionDate": "2026-02-20T00:00:00.000Z",
+    "currentStock": 1800,
+    "minimumStock": 400,
+    "warehouseLocation": "Bodega 2 - Empaque y Despacho",
+    "unitCostCOP": 1200,
+    "pucAccount": "140501 - Inventario Insumos"
   }
 ]
