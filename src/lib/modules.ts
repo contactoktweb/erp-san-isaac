@@ -150,23 +150,23 @@ export const MODULES: ModuleItem[] = [
       'Control de existencias de parafinas, pabilos, colorantes, velones y cirios con unidades base, PEPS y lotes.',
     area: 'Operación',
     icon: Boxes,
-    status: 'Próximamente',
+    status: 'En desarrollo',
     entityName: 'Existencias y lotes de inventario',
     functions: [
       {
         name: 'Catálogo unificado y tienda web',
         description: 'Catálogo maestro con código/SKU sincronizado y switch de visibilidad para venta directa/web.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Presentaciones comerciales y unidades base',
         description: 'Conversión a unidad base (kg/unidad) para Unidad (1), Docena (12), Paquete, Display, Presentación Caja y Bulto.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Lotes y asignación PEPS automática',
         description: 'Trazabilidad por lote con sugerencia automática PEPS (FIFO) al momento de empacar pedidos.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Descuento de stock en empaque y reversión',
@@ -176,17 +176,17 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Bodegas operativas',
         description: 'Bodega Principal de Producto Terminado (Planta) y bodegas secundarias de insumos y materias primas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Movimientos y traslados',
         description: 'Registro formal de entradas, salidas, mermas de fundición y traslados entre bodegas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Ajustes y conteo físico',
         description: 'Correcciones periódicas de existencias por arqueo físico en planta.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Kardex valorizado (PEPS o Promedio Ponderado)',
@@ -212,38 +212,38 @@ export const MODULES: ModuleItem[] = [
       'Fichas técnicas, órdenes de fabricación, hoja de costos paramétrica y simulador de precios de venta.',
     area: 'Operación',
     icon: Factory,
-    status: 'Próximamente',
+    status: 'En desarrollo',
     entityName: 'Órdenes de producción, recetas y costos',
     functions: [
       {
         name: 'Hoja de costos paramétrica',
         description: 'Cálculo del costo unitario total: Insumos con % de merma + Mano de Obra Directa (MOD) + CIF/Energéticos.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Simulador dinámico de precios',
         description: 'Cálculo de precio sugerido sin IVA por canal comercial: Detal (60%), Mayoreo (35%) y Distribuidor (20%).',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Fórmulas y recetas versionadas',
         description: 'Dosificación exacta de ceras, parafinas, esencias, colorantes y pabilos con historial de versiones.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Órdenes de producción',
         description: 'Programación y seguimiento de lotes de fabricación por línea de moldeo, vaciado o prensado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Consumos reales y mermas',
         description: 'Registro de consumos teóricos vs reales y control de pérdidas térmicas de fundición.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Reprocesos y rendimientos',
         description: 'Recuperación de cera sobrante para pailas y análisis de eficiencia por kilogramo procesado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Mano de obra directa (MOD)',

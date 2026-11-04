@@ -52,7 +52,13 @@ const PERMISSIONS = [
   { code: 'packing.print_labels', name: 'Imprimir rótulos y Packing List', module: 'Producción', description: 'Generar PDF de caja X de N y lista de despacho' },
   // Módulo Inventarios
   { code: 'inventory.read', name: 'Consultar existencias', module: 'Inventarios', description: 'Ver stock de parafinas, velones y cirios' },
+  { code: 'inventory.manage', name: 'Administrar catálogo y presentaciones', module: 'Inventarios', description: 'Crear productos, presentaciones comerciales y parámetros de stock mínimo' },
+  { code: 'inventory.movements', name: 'Registrar movimientos y ajustes', module: 'Inventarios', description: 'Ejecutar entradas, salidas PEPS, traslados y ajustes con concepto contable' },
   { code: 'inventory.kardex', name: 'Kardex valorizado PEPS', module: 'Inventarios', description: 'Consultar movimientos y valoración contable' },
+  // Módulo Producción (Fase 3)
+  { code: 'production.read', name: 'Consultar órdenes de producción', module: 'Producción', description: 'Visualizar tablero de órdenes de fabricación, costos y avance operativo' },
+  { code: 'production.manage', name: 'Gestionar órdenes de fabricación', module: 'Producción', description: 'Programar, iniciar y finalizar lotes de fabricación' },
+  { code: 'production.formulas', name: 'Administrar recetas versionadas', module: 'Producción', description: 'Crear y actualizar fichas maestras con versionado inmutable, MOD y CIF' },
 ]
 
 // Mapeo de Permisos por Rol
@@ -64,6 +70,7 @@ const ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
     'orders.reprogram',
     'orders.invoice',
     'inventory.read',
+    'production.read',
     'packing.read',
   ],
   JEFE_PLANTA: [
@@ -73,7 +80,12 @@ const ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
     'packing.correct_box',
     'packing.print_labels',
     'inventory.read',
+    'inventory.manage',
+    'inventory.movements',
     'inventory.kardex',
+    'production.read',
+    'production.manage',
+    'production.formulas',
   ],
   ALISTAMIENTO: [
     'orders.read',

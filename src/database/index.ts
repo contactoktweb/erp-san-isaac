@@ -68,9 +68,15 @@ const administrationRepo: IAdministrationRepository =
     ? new MockAdministrationRepository()
     : new PrismaAdministrationRepository()
 
-// Repositorios con datos de demostración — implementación Prisma pendiente
-const inventoryRepo: IInventoryRepository   = new MockInventoryRepository()
-const productionRepo: IProductionRepository = new MockProductionRepository()
+const inventoryRepo: IInventoryRepository =
+  dataSource === 'mock'
+    ? new MockInventoryRepository()
+    : new PrismaInventoryRepository()
+
+const productionRepo: IProductionRepository =
+  dataSource === 'mock'
+    ? new MockProductionRepository()
+    : new PrismaProductionRepository()
 const purchasingRepo: IPurchasingRepository = new MockPurchasingRepository()
 const salesRepo: ISalesRepository           = new MockSalesRepository()
 const accountingRepo: IAccountingRepository = new MockAccountingRepository()

@@ -119,10 +119,42 @@ export const GRANULAR_PERMISSIONS: PermissionDefinition[] = [
     description: 'Ver inventario disponible de parafinas, pabilos, velones y cirios.',
   },
   {
+    code: 'inventory.manage',
+    name: 'Administrar catálogo y presentaciones',
+    module: 'Inventarios',
+    description: 'Crear productos, presentaciones comerciales y parámetros de stock mínimo.',
+  },
+  {
+    code: 'inventory.movements',
+    name: 'Registrar movimientos y ajustes',
+    module: 'Inventarios',
+    description: 'Ejecutar entradas, salidas PEPS, traslados y ajustes con concepto contable.',
+  },
+  {
     code: 'inventory.kardex',
     name: 'Kardex valorizado PEPS',
     module: 'Inventarios',
     description: 'Historial valorizado de entradas, salidas y saldos por método PEPS.',
+  },
+
+  // Módulo Producción (Fase 3)
+  {
+    code: 'production.read',
+    name: 'Consultar órdenes de producción',
+    module: 'Producción',
+    description: 'Visualizar tablero de órdenes de fabricación, costos y avance operativo.',
+  },
+  {
+    code: 'production.manage',
+    name: 'Gestionar órdenes de fabricación',
+    module: 'Producción',
+    description: 'Programar, iniciar (traspaso a 1410) y finalizar lotes de fabricación (traspaso a 1430).',
+  },
+  {
+    code: 'production.formulas',
+    name: 'Administrar recetas versionadas',
+    module: 'Producción',
+    description: 'Crear y actualizar fichas maestras con versionado inmutable, MOD y CIF.',
   },
 ]
 
@@ -134,6 +166,7 @@ export const ROLE_PERMISSION_MATRIX: Record<string, string[]> = {
     'orders.reprogram',
     'orders.invoice',
     'inventory.read',
+    'production.read',
     'packing.read',
     'admin.users.read',
   ],
@@ -144,7 +177,12 @@ export const ROLE_PERMISSION_MATRIX: Record<string, string[]> = {
     'packing.correct_box',
     'packing.print_labels',
     'inventory.read',
+    'inventory.manage',
+    'inventory.movements',
     'inventory.kardex',
+    'production.read',
+    'production.manage',
+    'production.formulas',
     'admin.users.read',
   ],
   ALISTAMIENTO: [

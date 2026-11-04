@@ -64,8 +64,63 @@ export const inventoryItemSchema = z.object({
   warehouseLocation: z.string(),
   unitCostCOP: z.number().int().nonnegative(),
   pucAccount: z.string().optional(), // ej. "1410 - Productos en proceso"
-})
+}).passthrough()
 export type InventoryItem = z.infer<typeof inventoryItemSchema>
+
+export const warehouseSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  type: z.enum(['MATERIAS_PRIMAS', 'INSUMOS', 'PRODUCTO_EN_PROCESO', 'PRODUCTO_TERMINADO']),
+  branch: z.string().default('Planta Principal Guaduas'),
+  pucAccount: z.string().optional().nullable(),
+  isActive: z.boolean().default(true),
+})
+export type Warehouse = z.infer<typeof warehouseSchema>
+
+export const productPresentationSchema = z.object({
+  id: z.string(),
+  productId: z.string(),
+  name: z.string(),
+  unitsPerPresentation: z.number().positive(),
+  isDefault: z.boolean().default(false),
+})
+export type ProductPresentation = z.infer<typeof productPresentationSchema>
+
+export const inventoryMovementSchema = z.object({
+  id: z.string(),
+  type: z.enum(['ENTRADA', 'SALIDA', 'TRASLADO', 'AJUSTE']),
+  concept: z.enum([
+    'COMPRA',
+    'SALDO_INICIAL',
+    'CONSUMO_PRODUCCION',
+    'INGRESO_PRODUCCION',
+    'AJUSTE',
+    'DEVOLUCION',
+    'PERDIDA',
+    'DESPERDICIO',
+    'BAJA',
+    'TRASLADO',
+    'COSTO_VENTAS',
+  ]),
+  productId: z.string(),
+  productName: z.string().optional(),
+  lotId: z.string().nullable().optional(),
+  lotCode: z.string().optional(),
+  fromWarehouseId: z.string().nullable().optional(),
+  toWarehouseId: z.string().nullable().optional(),
+  quantity: z.number(),
+  unitCostCOP: z.number(),
+  totalCostCOP: z.number(),
+  debitPucAccount: z.string().nullable().optional(),
+  creditPucAccount: z.string().nullable().optional(),
+  reference: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  userId: z.string().nullable().optional(),
+  userName: z.string().optional(),
+  createdAt: z.string(),
+})
+export type InventoryMovement = z.infer<typeof inventoryMovementSchema>
 
 // -----------------------------------------------------------------------------
 // 1B. ADMINISTRACIÓN EXTENDIDA: Terceros, Impuestos y Consecutivos
@@ -124,6 +179,44 @@ export type ConsecutiveParam = z.infer<typeof consecutiveParamSchema>
 // -----------------------------------------------------------------------------
 // 3. PRODUCCIÓN: Órdenes de fabricación, costos estimados vs reales y fichas
 // -----------------------------------------------------------------------------
+export const formulaIngredientSchema = z.object({
+  id: z.string().optional(),
+  material: z.string().optional(),
+  sku: z.string().optional(),
+  productId: z.string().optional(),
+  quantityKg: z.number().nonnegative().optional(),
+  quantityMt: z.number().nonnegative().optional(),
+  quantityUd: z.number().nonnegative().optional(),
+  quantityPerUnit: z.number().nonnegative().optional(),
+  wastePercent: z.number().nonnegative().default(0),
+  unitCostCOP: z.number().int().nonnegative().default(0),
+}).passthrough()
+export type FormulaIngredient = z.infer<typeof formulaIngredientSchema>
+
+export const formulaVersionSchema = z.object({
+  id: z.string(),
+  formulaId: z.string(),
+  version: z.number().int().positive(),
+  isActive: z.boolean().default(true),
+  modCostPerUnit: z.number().nonnegative(),
+  cifCostPerUnit: z.number().nonnegative(),
+  notes: z.string().nullable().optional(),
+  createdAt: z.string(),
+  ingredients: z.array(formulaIngredientSchema).optional(),
+}).passthrough()
+export type FormulaVersion = z.infer<typeof formulaVersionSchema>
+
+export const formulaSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  productId: z.string(),
+  productName: z.string().optional(),
+  createdAt: z.string(),
+  versions: z.array(formulaVersionSchema).optional(),
+}).passthrough()
+export type Formula = z.infer<typeof formulaSchema>
+
 export const productionOrderSchema = z.object({
   id: z.string(),
   orderNumber: z.string(),
@@ -138,7 +231,12 @@ export const productionOrderSchema = z.object({
   estimatedCostCOP: z.number().int().positive(),
   realCostCOP: z.number().int().nonnegative().optional(),
   accountingStatus: z.enum(['Programada', 'En proceso (PUC 1410)', 'Terminada en Bodega (PUC 1430)']).default('Programada'),
-})
+  modCostCOP: z.number().int().nonnegative().optional(),
+  cifCostCOP: z.number().int().nonnegative().optional(),
+  rawMaterialCostCOP: z.number().int().nonnegative().optional(),
+  totalUnitCostCOP: z.number().int().nonnegative().optional(),
+  formula: z.array(formulaIngredientSchema).optional(),
+}).passthrough()
 export type ProductionOrder = z.infer<typeof productionOrderSchema>
 
 // -----------------------------------------------------------------------------

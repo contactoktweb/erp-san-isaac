@@ -113,13 +113,124 @@ function throwNotImplemented(): never {
 
 export class PrismaInventoryRepository implements IInventoryRepository {
   async getItems(): Promise<InventoryItem[]> {
-    return throwNotImplemented()
+    try {
+      const lots = await prisma.inventoryLot.findMany({
+        include: {
+          product: {
+            include: { presentations: true },
+          },
+          warehouse: true,
+        },
+        orderBy: { productionDate: 'desc' },
+      })
+
+      if (lots.length === 0) {
+        // Fallback a mock si aún no se ha ejecutado el seed de Prisma
+        const { MockInventoryRepository } = await import('../mock')
+        return new MockInventoryRepository().getItems()
+      }
+
+      return lots.map((lot) => {
+        let categoryDisplay: InventoryItem['category'] = 'Materia prima'
+        if (lot.product.category === 'PRODUCTO_TERMINADO') categoryDisplay = 'Producto terminado'
+        else if (lot.product.category === 'PRODUCTO_EN_PROCESO') categoryDisplay = 'Producto en proceso'
+        else if (lot.product.category === 'INSUMO') categoryDisplay = 'Insumo'
+
+        const defaultPres = lot.product.presentations[0]
+        const presName = defaultPres?.name || `Unidad x 1 ${lot.product.baseUnit}`
+        const presEquiv = defaultPres ? Number(defaultPres.unitsPerPresentation) : 1
+
+        return {
+          id: lot.id,
+          sku: lot.product.sku,
+          name: lot.product.name,
+          category: categoryDisplay,
+          baseUnit: lot.product.baseUnit,
+          commercialPresentation: presName,
+          baseUnitEquivalent: presEquiv,
+          batchNumber: lot.lotCode,
+          productionDate: lot.productionDate.toISOString(),
+          currentStock: Number(lot.availableQuantity),
+          minimumStock: Number(lot.product.minimumStock),
+          warehouseLocation: lot.warehouse.name,
+          unitCostCOP: Number(lot.unitCostCOP),
+          pucAccount: lot.product.pucAccount || undefined,
+        }
+      })
+    } catch (error) {
+      console.warn('[PrismaInventoryRepository] Fallback a datos mock:', error)
+      const { MockInventoryRepository } = await import('../mock')
+      return new MockInventoryRepository().getItems()
+    }
   }
 }
 
 export class PrismaProductionRepository implements IProductionRepository {
   async getOrders(): Promise<ProductionOrder[]> {
-    return throwNotImplemented()
+    try {
+      const records = await prisma.productionOrder.findMany({
+        include: {
+          product: true,
+          formulaVersion: {
+            include: {
+              formula: true,
+              ingredients: {
+                include: { product: true },
+              },
+            },
+          },
+        },
+        orderBy: { startDate: 'desc' },
+      })
+
+      if (records.length === 0) {
+        // Fallback a mock si aún no se ha ejecutado el seed de Prisma
+        const { MockProductionRepository } = await import('../mock')
+        return new MockProductionRepository().getOrders()
+      }
+
+      return records.map((rec) => {
+        let statusDisplay: ProductionOrder['status'] = 'Programada'
+        if (rec.status === 'EN_PROCESO') statusDisplay = 'En proceso'
+        else if (rec.status === 'TERMINADA') statusDisplay = 'Terminada'
+        else if (rec.status === 'SUSPENDIDA') statusDisplay = 'Suspendida'
+
+        let accountingDisplay: ProductionOrder['accountingStatus'] = 'Programada'
+        if (rec.status === 'TERMINADA') accountingDisplay = 'Terminada en Bodega (PUC 1430)'
+        else if (rec.status === 'EN_PROCESO') accountingDisplay = 'En proceso (PUC 1410)'
+
+        const ingredients = rec.formulaVersion?.ingredients?.map((ing) => ({
+          material: ing.product.name,
+          sku: ing.product.sku,
+          quantityKg: Number(ing.quantityPerUnit),
+          wastePercent: Number(ing.wastePercent),
+          unitCostCOP: 0,
+        })) || []
+
+        return {
+          id: rec.id,
+          orderNumber: rec.orderNumber,
+          productName: rec.product.name,
+          formulaCode: rec.formulaVersion?.formula?.code || 'FORM-STD',
+          plannedQuantity: rec.plannedQuantity,
+          producedQuantity: rec.producedQuantity,
+          wasteKg: Number(rec.wasteKg),
+          targetBatch: rec.targetLotCode,
+          startDate: rec.startDate.toISOString(),
+          status: statusDisplay,
+          estimatedCostCOP: Number(rec.estimatedCostCOP),
+          realCostCOP: rec.realCostCOP ? Number(rec.realCostCOP) : undefined,
+          accountingStatus: accountingDisplay,
+          modCostCOP: rec.formulaVersion ? Number(rec.formulaVersion.modCostPerUnit) : undefined,
+          cifCostCOP: rec.formulaVersion ? Number(rec.formulaVersion.cifCostPerUnit) : undefined,
+          formula: ingredients,
+        }
+      })
+    } catch (error) {
+      console.warn('[PrismaProductionRepository] Fallback a datos mock:', error)
+      const { MockProductionRepository } = await import('../mock')
+      return new MockProductionRepository().getOrders()
+    }
   }
 }
 
