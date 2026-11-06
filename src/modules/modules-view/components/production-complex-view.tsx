@@ -136,14 +136,41 @@ export function ProductionComplexView({ orders: initialOrders }: Props) {
     setIsSubmitting(true)
     setFeedback(null)
 
-    const formData = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+    const formData = new FormData(formElement)
+    const productName = (formData.get('productName') as string)?.trim()
+    const formulaCode = (formData.get('formulaCode') as string)?.trim().toUpperCase()
+    const plannedQuantity = Number(formData.get('plannedQuantity') || 0)
+    const targetBatch = (formData.get('targetBatch') as string)?.trim().toUpperCase()
+    const estimatedCostCOP = Number(formData.get('estimatedCostCOP') || 0)
+
     const result = await createProductionOrderAction(formData)
 
     setIsSubmitting(false)
     if (result.success) {
+      const createdOrderNumber =
+        (result.data as { orderNumber?: string } | undefined)?.orderNumber ??
+        `OP-2026-${Math.floor(100 + Math.random() * 900)}`
+
+      const newOrder: ProductionOrder = {
+        id: `ord-${Date.now()}`,
+        orderNumber: createdOrderNumber,
+        productName,
+        formulaCode,
+        plannedQuantity,
+        producedQuantity: 0,
+        wasteKg: 0,
+        targetBatch,
+        startDate: new Date().toISOString(),
+        status: 'Programada',
+        estimatedCostCOP,
+        accountingStatus: 'Programada',
+      }
+
+      setOrders((prev) => [newOrder, ...prev])
       setFeedback({ type: 'success', text: result.message })
       setShowNewOrderForm(false)
-      ;(e.target as HTMLFormElement).reset()
+      formElement.reset()
     } else {
       setFeedback({ type: 'error', text: result.message })
     }

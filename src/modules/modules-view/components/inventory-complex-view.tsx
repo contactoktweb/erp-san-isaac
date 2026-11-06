@@ -33,7 +33,8 @@ interface Props {
 
 type TabType = 'existencias' | 'kardex' | 'movimiento' | 'catalogo'
 
-export function InventoryComplexView({ items }: Props) {
+export function InventoryComplexView({ items: initialItems }: Props) {
+  const [items, setItems] = useState<InventoryItem[]>(initialItems)
   const [activeTab, setActiveTab] = useState<TabType>('existencias')
   const [selectedValuationMethod, setSelectedValuationMethod] = useState<'PEPS' | 'Promedio Ponderado'>('PEPS')
   const [selectedMovementConcept, setSelectedMovementConcept] = useState<string>('Ajustes')
@@ -65,13 +66,27 @@ export function InventoryComplexView({ items }: Props) {
     {
       date: '2026-03-01T08:00:00.000Z',
       doc: 'FAC-PROV-9012',
-      concept: 'Compra de materia prima',
+      concept: 'Compra de materia prima (Lote Antiguo)',
       sku: 'MP-PAR-001',
       name: 'Parafina Semi-refinada 58/60',
       batch: 'LOT-MP-2026-042',
-      inQty: 5000,
+      inQty: 3000,
       outQty: 0,
-      unitCost: 9800,
+      unitCost: 9600,
+      balanceQty: 3000,
+      totalCost: 28800000,
+      pucAccount: '140501 - Inventario MP',
+    },
+    {
+      date: '2026-03-02T09:15:00.000Z',
+      doc: 'FAC-PROV-9045',
+      concept: 'Compra de materia prima (Lote Nuevo)',
+      sku: 'MP-PAR-001',
+      name: 'Parafina Semi-refinada 58/60',
+      batch: 'LOT-MP-2026-048',
+      inQty: 2000,
+      outQty: 0,
+      unitCost: 10100,
       balanceQty: 5000,
       totalCost: 49000000,
       pucAccount: '140501 - Inventario MP',
@@ -79,15 +94,15 @@ export function InventoryComplexView({ items }: Props) {
     {
       date: '2026-03-03T10:30:00.000Z',
       doc: 'OP-2026-081',
-      concept: 'Consumo producción paila 01 (PEPS)',
+      concept: `Consumo producción paila 01 (${selectedValuationMethod})`,
       sku: 'MP-PAR-001',
       name: 'Parafina Semi-refinada 58/60',
-      batch: 'LOT-MP-2026-042',
+      batch: selectedValuationMethod === 'PEPS' ? 'LOT-MP-2026-042' : 'POOL-PONDERADO',
       inQty: 0,
       outQty: 500,
-      unitCost: selectedValuationMethod === 'PEPS' ? 9800 : 9800,
+      unitCost: selectedValuationMethod === 'PEPS' ? 9600 : 9800,
       balanceQty: 4500,
-      totalCost: selectedValuationMethod === 'PEPS' ? 44100000 : 44100000,
+      totalCost: selectedValuationMethod === 'PEPS' ? 44200000 : 44100000,
       pucAccount: '141001 - Productos en Proceso',
     },
     {
@@ -139,13 +154,28 @@ export function InventoryComplexView({ items }: Props) {
     setIsSubmitting(true)
     setFeedback(null)
 
-    const formData = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+    const formData = new FormData(formElement)
+    const type = formData.get('type') as string
+    const productId = formData.get('productId') as string
+    const quantity = Number(formData.get('quantity') || 0)
+
     const result = await createInventoryMovementAction(formData)
 
     setIsSubmitting(false)
     if (result.success) {
+      setItems((prev) =>
+        prev.map((it) => {
+          if (it.id !== productId) return it
+          const delta = type === 'SALIDA' ? -quantity : type === 'ENTRADA' ? quantity : 0
+          return {
+            ...it,
+            currentStock: Math.max(0, it.currentStock + delta),
+          }
+        })
+      )
       setFeedback({ type: 'success', text: result.message })
-      ;(e.target as HTMLFormElement).reset()
+      formElement.reset()
     } else {
       setFeedback({ type: 'error', text: result.message })
     }
@@ -156,13 +186,46 @@ export function InventoryComplexView({ items }: Props) {
     setIsSubmitting(true)
     setFeedback(null)
 
-    const formData = new FormData(e.currentTarget)
+    const formElement = e.currentTarget
+    const formData = new FormData(formElement)
+    const sku = (formData.get('sku') as string)?.trim().toUpperCase()
+    const name = (formData.get('name') as string)?.trim()
+    const rawCat = formData.get('category') as string
+    const baseUnit = (formData.get('baseUnit') as string)?.trim() || 'unidad'
+    const minimumStock = Number(formData.get('minimumStock') || 0)
+    const commercialPresentation = (formData.get('commercialPresentation') as string)?.trim() || 'Unidad'
+    const baseUnitEquivalent = Number(formData.get('baseUnitEquivalent') || 1)
+    const pucAccount = (formData.get('pucAccount') as string)?.trim() || '143005 - Producto Terminado'
+
     const result = await createProductAction(formData)
 
     setIsSubmitting(false)
     if (result.success) {
+      const catMap: Record<string, InventoryItem['category']> = {
+        PRODUCTO_TERMINADO: 'Producto terminado',
+        PRODUCTO_EN_PROCESO: 'Producto en proceso',
+        MATERIA_PRIMA: 'Materia prima',
+        INSUMO: 'Insumo',
+      }
+      const newProduct: InventoryItem = {
+        id: `inv-${Date.now()}`,
+        sku,
+        name,
+        category: catMap[rawCat] || 'Producto terminado',
+        baseUnit,
+        commercialPresentation,
+        baseUnitEquivalent,
+        batchNumber: `LOT-INI-${new Date().getFullYear()}`,
+        productionDate: new Date().toISOString(),
+        currentStock: 0,
+        minimumStock,
+        warehouseLocation: 'Bodega Principal Planta Guaduas',
+        unitCostCOP: 0,
+        pucAccount,
+      }
+      setItems((prev) => [newProduct, ...prev])
       setFeedback({ type: 'success', text: result.message })
-      ;(e.target as HTMLFormElement).reset()
+      formElement.reset()
     } else {
       setFeedback({ type: 'error', text: result.message })
     }
@@ -462,9 +525,35 @@ export function InventoryComplexView({ items }: Props) {
       {/* PESTAÑA 2: KARDEX VALORIZADO PEPS / PROMEDIO PONDERADO */}
       {activeTab === 'kardex' && (
         <div className="flex flex-col gap-4">
-          <div className="rounded-lg border border-sky-500/20 bg-sky-50/50 p-3 text-xs text-sky-950 dark:bg-sky-950/20 dark:text-sky-200">
-            <strong>Kardex Valorizado Multimétodo (Numerales 4 y 5):</strong> Registro cronológico continuo de movimientos de almacén. El método activo seleccionado actualmente es{' '}
-            <strong className="underline">{selectedValuationMethod}</strong>. Las salidas se imputan automáticamente a la cuenta PUC correspondiente y descuentan lotes en orden cronológico estricto.
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-500/20 bg-sky-50/50 p-3 text-xs text-sky-950 dark:bg-sky-950/20 dark:text-sky-200">
+            <div className="max-w-3xl">
+              <strong>Kardex Valorizado Multimétodo (Numerales 4 y 5):</strong> Registro cronológico continuo de movimientos de almacén. El método activo seleccionado actualmente es{' '}
+              <strong className="underline">{selectedValuationMethod}</strong>. Las salidas se imputan automáticamente a la cuenta PUC correspondiente y descuentan lotes en orden cronológico estricto.
+            </div>
+            <div className="flex items-center gap-1.5 rounded-lg border bg-background p-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setSelectedValuationMethod('PEPS')}
+                className={`rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedValuationMethod === 'PEPS'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                PEPS (FIFO)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedValuationMethod('Promedio Ponderado')}
+                className={`rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  selectedValuationMethod === 'Promedio Ponderado'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                Promedio Ponderado
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-lg border">

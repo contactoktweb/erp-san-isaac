@@ -171,7 +171,7 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Descuento de stock en empaque y reversión',
         description: 'Descargue inmediato al sellar cajas y reingreso automático al inventario disponible si se anula o corrige.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Bodegas operativas',
@@ -248,12 +248,12 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Mano de obra directa (MOD)',
         description: 'Tarifa horaria por operario imputada a las etapas de prensado, llenado y empaque.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Costos indirectos y energéticos (CIF)',
         description: 'Prorrateo de gas en calderas, energía eléctrica, arriendo de planta y supervisión.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
     ],
   },

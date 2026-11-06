@@ -38,11 +38,24 @@ async function main() {
     console.log(`  -> [${log.action}] ${log.entity} - ${log.details} (${log.userName || 'Sistema'})`)
   })
 
-  console.log('\n--- RESULTADO DE LA PRUEBA FASE 2 ---')
-  if (totalRoles >= 4 && totalPermissions >= 15 && totalUsers >= 4) {
-    console.log('✅ ÉXITO: Los 4 roles oficiales, matriz de permisos y usuarios de planta están presentes.')
+  console.log('\n--- VERIFICACIÓN DE FASE 3: INVENTARIOS Y PRODUCCIÓN ---')
+  const totalWarehouses = await prisma.warehouse.count()
+  const totalProducts = await prisma.product.count()
+  const totalLots = await prisma.inventoryLot.count()
+  const totalFormulas = await prisma.formula.count()
+  const totalOrders = await prisma.productionOrder.count()
+
+  console.log(`  -> Bodegas Guaduas: ${totalWarehouses}`)
+  console.log(`  -> Productos catalogados: ${totalProducts}`)
+  console.log(`  -> Lotes PEPS activos: ${totalLots}`)
+  console.log(`  -> Recetas / Fórmulas: ${totalFormulas}`)
+  console.log(`  -> Órdenes de Producción: ${totalOrders}`)
+
+  console.log('\n--- RESULTADO DE LA PRUEBA FASES 2 Y 3 ---')
+  if (totalRoles >= 4 && totalPermissions >= 21 && totalUsers >= 4 && totalProducts >= 15 && totalOrders >= 8) {
+    console.log('✅ ÉXITO: Fases 2 y 3 sembradas íntegramente en Supabase.')
   } else {
-    console.log(`⚠️ ALERTA: Faltan registros en la base de datos (${totalRoles} roles, ${totalPermissions} permisos, ${totalUsers} usuarios).`)
+    console.log(`⚠️ ALERTA: Revisar conteos (${totalRoles} roles, ${totalPermissions} permisos, ${totalProducts} productos, ${totalOrders} órdenes).`)
   }
 }
 
