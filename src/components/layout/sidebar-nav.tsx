@@ -73,9 +73,11 @@ function SidebarNavItem({ item, active, collapsed, onNavigate }: SidebarNavItemP
         <span
           className={cn(
             'rounded px-1.5 py-0.5 text-[0.6875rem] font-medium leading-none tracking-tight',
-            item.status === 'En desarrollo'
-              ? 'border border-amber-300 bg-amber-50 text-amber-900'
-              : 'border border-border/60 bg-muted/70 text-muted-foreground',
+            item.status === 'Fase 3'
+              ? 'border border-emerald-300 bg-emerald-50 text-emerald-900'
+              : item.status === 'En desarrollo'
+                ? 'border border-amber-300 bg-amber-50 text-amber-900'
+                : 'border border-border/60 bg-muted/70 text-muted-foreground',
             collapsed && 'sr-only',
           )}
         >

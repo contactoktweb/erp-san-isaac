@@ -9,12 +9,12 @@ export function DemoDataNotice({ entityName }: { entityName: string }) {
       <div className="flex items-center gap-2">
         <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span>
-          <strong className="font-semibold text-foreground">Datos de demostración:</strong> Visualización previa de{' '}
-          {entityName.toLowerCase()} generada a partir de los repositorios mock del sistema.
+          <strong className="font-semibold text-foreground">Modo vista interactivo (Fase 3):</strong> Gestión de{' '}
+          {entityName.toLowerCase()} con ciclo CRUD y parámetros editables en sesión; la persistencia definitiva en base de datos y conexiones DIAN se activan en integración.
         </span>
       </div>
-      <span className="hidden shrink-0 rounded border border-border/80 bg-background px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-foreground sm:inline-block">
-        Fase 2 · Solo lectura
+      <span className="hidden shrink-0 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-emerald-900 sm:inline-block">
+        Fase 3 · Modo vista
       </span>
     </div>
   )
