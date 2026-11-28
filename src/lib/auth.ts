@@ -2,7 +2,6 @@ import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { prisma } from '@/lib/prisma'
 
 const credentialsSchema = z.object({
   email: z.string().trim().email(),
@@ -28,6 +27,32 @@ export const authOptions: NextAuthOptions = {
           }
 
           const normalizedEmail = parsed.data.email.trim().toLowerCase()
+
+          // Misma lógica que database/index.ts:
+          // en producción SIEMPRE usa mock, en desarrollo respeta DATA_SOURCE
+          const dataSource =
+            process.env.NODE_ENV === 'production'
+              ? 'mock'
+              : (process.env.DATA_SOURCE || 'mock').toLowerCase()
+
+          if (dataSource !== 'prisma') {
+            // Autenticación mock: comparar contra variables de entorno
+            const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase()
+            const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim()
+
+            if (!adminEmail || !adminPassword) {
+              console.error('[NextAuth] SEED_ADMIN_EMAIL o SEED_ADMIN_PASSWORD no están configuradas.')
+              return null
+            }
+
+            if (normalizedEmail === adminEmail && parsed.data.password.trim() === adminPassword) {
+              return { id: 'prod-admin', name: 'Administrador San Isaac', email: normalizedEmail, role: 'ADMIN' }
+            }
+            return null
+          }
+
+          // dataSource === 'prisma' (solo en desarrollo local)
+          const { prisma } = await import('@/lib/prisma')
 
           const user = await prisma.user.findUnique({
             where: { email: normalizedEmail },
@@ -61,7 +86,7 @@ export const authOptions: NextAuthOptions = {
                 ipAddress: '127.0.0.1 (Web Session)',
               },
             })
-          } catch {}
+          } catch { }
 
           return {
             id: user.id,

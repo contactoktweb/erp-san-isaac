@@ -17,15 +17,31 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import type { PurchaseOrder } from '@/database/schemas'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/config'
+import { getNumericParameter } from '@/lib/system-parameters'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
+import { RadianEventsTab } from './purchasing/radian-events-tab'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 
 interface Props {
   orders: PurchaseOrder[]
 }
 
-export function PurchasingComplexView({ orders }: Props) {
-  const [activeTab, setActiveTab] = useState<'cxp' | 'taxSettlement'>('cxp')
+export function PurchasingComplexView({ orders: initialOrders }: Props) {
+  useSystemParameters()
+  const [activeTab, setActiveTab] = useState<'cxp' | 'taxSettlement' | 'radian'>('cxp')
+  const [orders, setOrders] = useState<PurchaseOrder[]>(initialOrders)
+  const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null)
+  const [dsVoidedReason, setDsVoidedReason] = useState<string | null>(null)
+
+  /** Una OC ya recibida, causada o con pagos tiene historial: solo se puede anular. */
+  const orderHasHistory = (order: PurchaseOrder) =>
+    Boolean(order.entryBatch) || Boolean(order.supplierInvoiceNumber) || order.paidAmountCOP > 0
+
+  const directPurchaseCapCOP = getNumericParameter('comercial.tope_compra_directa_gerente_smmlv') * getNumericParameter('nomina.smmlv')
 
   // Totalizadores de Cuentas por Pagar
   const totalPurchases = orders.reduce((acc, o) => acc + o.totalAmountCOP, 0)
@@ -111,6 +127,16 @@ export function PurchasingComplexView({ orders }: Props) {
           <Percent className="size-3.5" />
           Liquidación de Impuestos y Retenciones en Compras (Tarjeta #9)
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === 'radian' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('radian')}
+          className="text-xs gap-1.5"
+        >
+          <FileText className="size-3.5" />
+          Eventos RADIAN (030 · 032 · 033)
+        </Button>
       </div>
 
       {/* PESTAÑA 1: TABLA COMPLETA DE CUENTAS POR PAGAR (NUMERAL 9) */}
@@ -119,6 +145,10 @@ export function PurchasingComplexView({ orders }: Props) {
           <div className="rounded-lg border border-sky-500/20 bg-sky-50/50 p-3 text-xs text-sky-950 dark:bg-sky-950/20 dark:text-sky-200">
             <strong>Estructura Financiera de Cuentas por Pagar y Lotes (Numeral 9):</strong> Trazabilidad con entrada en Bodega de Materias Primas, abonos (ej. anticipo del 50% en OC-2026-037) y semáforo de vencimientos (🟢 Al Día &gt;5d, 🟡 Próxima &le;5d, 🔴 Vencida/Mora, 🔵 Pagada).
           </div>
+
+          <p className="text-[0.6875rem] text-muted-foreground">
+            Tope estatutario de compra directa del Gerente: <strong className="text-foreground">{formatCurrency(directPurchaseCapCOP)}</strong> ({getNumericParameter('comercial.tope_compra_directa_gerente_smmlv')} SMMLV, parámetro editable). Compras superiores requieren autorización de la Asamblea.
+          </p>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -134,6 +164,7 @@ export function PurchasingComplexView({ orders }: Props) {
                   <th scope="col" className="px-3 py-2.5 text-right">Saldo Pendiente</th>
                   <th scope="col" className="px-3 py-2.5">Plazo / Vencimiento</th>
                   <th scope="col" className="px-3 py-2.5 text-center">Semáforo CXP</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -205,6 +236,25 @@ export function PurchasingComplexView({ orders }: Props) {
                           </span>
                         )}
                       </td>
+                      <td className="px-3 py-2.5">
+                        <RecordLifecycleActions
+                          recordLabel={`OC ${o.orderNumber}`}
+                          recordKind="transaction"
+                          hasHistory={orderHasHistory(o)}
+                          historyDetail="ya fue recibida, causada o tiene pagos; reverse con asiento PUC / Nota de Ajuste DIAN"
+                          voidLabel="Anular / Reversar"
+                          hide={{ edit: o.pendingBalanceCOP === 0, void: !orderHasHistory(o) }}
+                          onEdit={() => setEditingOrder(o)}
+                          onDelete={() => setOrders((prev) => prev.filter((item) => item.id !== o.id))}
+                          onVoid={() =>
+                            setOrders((prev) =>
+                              prev.map((item) =>
+                                item.id === o.id ? { ...item, orderStatus: 'Anulada', pendingBalanceCOP: 0 } : item,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
                     </tr>
                   )
                 })}
@@ -244,13 +294,9 @@ export function PurchasingComplexView({ orders }: Props) {
                   <span>- ReteICA Guaduas (0.4% - Acuerdos 36/20 y 02/21):</span>
                   <span className="font-mono font-bold">-$340.000</span>
                 </div>
-                <div className="py-2 flex justify-between text-rose-600 dark:text-rose-400">
-                  <span>- Autorretención Especial Renta (0.4% - Dec. 1625):</span>
-                  <span className="font-mono font-bold">-$340.000</span>
-                </div>
                 <div className="py-2.5 flex justify-between font-bold text-foreground bg-muted/30 px-2 rounded">
                   <span>Total Neto por Pagar (Cuenta 2205 Proveedores):</span>
-                  <span className="font-mono text-sm text-primary">$98.000.000</span>
+                  <span className="font-mono text-sm text-primary">$98.685.000</span>
                 </div>
               </div>
             </div>
@@ -269,21 +315,95 @@ export function PurchasingComplexView({ orders }: Props) {
                   <div className="text-[0.6875rem] text-muted-foreground">Concepto: Servicio de moldeado especial y reparaciones menores</div>
                   <div className="mt-2 flex items-center justify-between border-t pt-2">
                     <span className="font-mono font-bold text-foreground">Doc. Soporte No. DS-00310</span>
-                    <Badge variant="success" className="text-[0.625rem]">Transmitido DIAN</Badge>
+                    {dsVoidedReason ? (
+                      <Badge variant="danger" className="text-[0.625rem]">
+                        Anulado (Nota de Ajuste DIAN)
+                      </Badge>
+                    ) : (
+                      <Badge variant="success" className="text-[0.625rem]">Transmitido DIAN</Badge>
+                    )}
                   </div>
+                  {dsVoidedReason && (
+                    <p className="mt-1 text-[0.6875rem] text-rose-700 dark:text-rose-300">
+                      Nota de ajuste: {dsVoidedReason}
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 mt-1">
-                  <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1">
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-xs gap-1.5 flex-1"
+                    onClick={() => toast.info('Representación PDF del Documento Soporte DS-00310 lista (modo vista).')}
+                  >
                     <FileText className="size-3.5" /> Ver Representación PDF
                   </Button>
-                  <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-xs gap-1.5 flex-1"
+                    onClick={() => toast.info('Soportes adjuntos de DS-00310 verificados.')}
+                  >
                     <Paperclip className="size-3.5" /> Archivos Adjuntos
                   </Button>
+                  {!dsVoidedReason && (
+                    <RecordLifecycleActions
+                      recordLabel="Doc. Soporte DS-00310"
+                      recordKind="transaction"
+                      hasHistory={true}
+                      historyDetail="ya fue transmitido a la DIAN; debe anularse vía Nota de Ajuste DS"
+                      voidLabel="Nota de Ajuste (Anular)"
+                      hide={{ edit: true, toggle: true, delete: true }}
+                      onVoid={(reason) => setDsVoidedReason(reason)}
+                    />
+                  )}
                 </div>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* PESTAÑA 3: EVENTOS RADIAN */}
+      {activeTab === 'radian' && <RadianEventsTab orders={orders} />}
+
+      {editingOrder && (
+        <RecordEditModal
+          title={`Editar orden de compra ${editingOrder.orderNumber}`}
+          initialValues={{
+            orderNumber: editingOrder.orderNumber,
+            supplierName: editingOrder.supplierName,
+            paymentTerms: editingOrder.paymentTerms,
+            expectedDeliveryDate: editingOrder.expectedDeliveryDate.slice(0, 10),
+            itemsDescription: editingOrder.itemsDescription,
+          }}
+          fields={[
+            { name: 'orderNumber', label: 'No. Orden', readOnly: true },
+            { name: 'supplierName', label: 'Proveedor', readOnly: true },
+            { name: 'paymentTerms', label: 'Condiciones de pago', required: true },
+            { name: 'expectedDeliveryDate', label: 'Entrega esperada', type: 'date', required: true },
+            { name: 'itemsDescription', label: 'Descripción de ítems', type: 'textarea', required: true },
+          ]}
+          onClose={() => setEditingOrder(null)}
+          onSave={(values) => {
+            setOrders((prev) =>
+              prev.map((item) =>
+                item.id === editingOrder.id
+                  ? {
+                      ...item,
+                      paymentTerms: values.paymentTerms.trim(),
+                      expectedDeliveryDate: values.expectedDeliveryDate,
+                      itemsDescription: values.itemsDescription.trim(),
+                    }
+                  : item,
+              ),
+            )
+            toast.success(`Orden ${editingOrder.orderNumber} actualizada.`)
+            setEditingOrder(null)
+          }}
+        />
       )}
     </div>
   )

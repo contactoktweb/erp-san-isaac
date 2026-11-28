@@ -4,23 +4,19 @@ import { useState } from 'react'
 import {
   AlertTriangle,
   Building2,
-  Calendar,
   CheckCircle2,
   Clock,
-  Database,
-  FileCheck2,
+  DatabaseZap,
   HardDrive,
   Hash,
   History,
   KeyRound,
-  Lock,
   Percent,
-  Plus,
   Power,
   RefreshCw,
   Search,
   Shield,
-  ShieldCheck,
+  SlidersHorizontal,
   UserCheck,
   UserPlus,
   Users,
@@ -28,21 +24,36 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import type { AuditLogEntry, MockUser, RoleEntry } from '@/database/schemas'
 import { formatDate, formatNumber } from '@/lib/config'
+import { FISCAL_PARAMETERS } from '@/lib/fiscal-parameters'
+import { updateSystemParameter } from '@/lib/system-parameters'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
 import {
   GRANULAR_PERMISSIONS,
   hasPermission,
   ROLE_DISPLAY_NAMES,
-  SYSTEM_ROLES,
 } from '@/lib/permissions'
 import {
   createUserAction,
   resetPasswordAction,
   toggleUserStatusAction,
 } from '@/modules/admin/actions/user-actions'
+import { BranchesWarehousesTab } from './administration/branches-warehouses-tab'
+import { ConsecutivesTab } from './administration/consecutives-tab'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
+import { SystemParametersTab } from './administration/system-parameters-tab'
+import { ThirdPartiesTab } from './administration/third-parties-tab'
+import { UatResetTab } from './administration/uat-reset-tab'
+import {
+  INITIAL_TAX_RULES,
+  TaxMatrixTab,
+  type TaxAuditPayload,
+  type TaxRule,
+} from './administration/tax-matrix-tab'
 
 interface Props {
   users: MockUser[]
@@ -51,13 +62,78 @@ interface Props {
 }
 
 export function AdministrationComplexView({ users, auditLogs = [], roles = [] }: Props) {
+  useSystemParameters()
   const [activeTab, setActiveTab] = useState<
-    'users' | 'rbac' | 'audit' | 'thirdParties' | 'taxes' | 'consecutives' | 'backups'
+    'users' | 'rbac' | 'catalogs' | 'audit' | 'thirdParties' | 'taxes' | 'parameters' | 'consecutives' | 'backups' | 'uatReset'
   >('users')
 
   // Estado local para actualización reactiva inmediata
   const [localUsers, setLocalUsers] = useState<MockUser[]>(users)
+  const [localRoles, setLocalRoles] = useState<Array<{ id: string; code: string; name: string; description: string; isActive: boolean; hasUsers: boolean }>>(() =>
+    roles.length > 0
+      ? roles.map((r) => ({
+          id: r.id,
+          code: r.name,
+          name: ROLE_DISPLAY_NAMES[r.name.toUpperCase()]?.label ?? r.name,
+          description: r.description ?? '',
+          isActive: true,
+          hasUsers: true,
+        }))
+      : [
+          { id: 'role-admin', code: 'ADMIN', name: '1. Administrador', description: 'Control total del ERP y parametrización.', isActive: true, hasUsers: true },
+          { id: 'role-ventas', code: 'VENTAS', name: '2. Ventas / Comercial', description: 'Pedidos, cartera, clientes y facturación.', isActive: true, hasUsers: true },
+          { id: 'role-jefe', code: 'JEFE_PLANTA', name: '3. Jefe de Planta', description: 'Inventarios, producción y alistamiento.', isActive: true, hasUsers: true },
+          { id: 'role-alist', code: 'ALISTAMIENTO', name: '4. Alistamiento', description: 'Empaque en cajas mixtas y lotes PEPS.', isActive: true, hasUsers: true },
+        ],
+  )
+  const [editingRole, setEditingRole] = useState<{ id: string; code: string; name: string; description: string } | null>(null)
   const [localAuditLogs, setLocalAuditLogs] = useState<AuditLogEntry[]>(auditLogs)
+  const [taxUvtValue, setTaxUvtValue] = useState<number>(FISCAL_PARAMETERS.uvtCOP)
+  const [taxRules, setTaxRules] = useState<TaxRule[]>(INITIAL_TAX_RULES)
+
+  function handleSyncTaxUvtChange(nextUvt: number) {
+    setTaxUvtValue(nextUvt)
+    if (nextUvt === FISCAL_PARAMETERS.uvtCOP) return
+    updateSystemParameter('tributario.uvt', {
+      value: nextUvt,
+      effectiveFrom: new Date().toISOString().slice(0, 10),
+      reason: 'Actualización desde Matriz de Impuestos y Retenciones',
+    })
+  }
+
+  function handleTaxAuditEvent(event: TaxAuditPayload) {
+    setLocalAuditLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        action: event.action,
+        entity: 'TaxParameter',
+        entityId: event.entityId,
+        details: event.details,
+        ipAddress: '127.0.0.1 (Local)',
+        userId: 'usr-admin',
+        userName: 'Administrador San Isaac',
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ])
+  }
+
+  function handleGeneralAuditEvent(entity: string, event: { action: string; entityId: string; details: string }) {
+    setLocalAuditLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        action: event.action,
+        entity,
+        entityId: event.entityId,
+        details: event.details,
+        ipAddress: '127.0.0.1 (Local)',
+        userId: 'usr-admin',
+        userName: 'Administrador San Isaac',
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ])
+  }
 
   // Filtros de búsqueda
   const [userSearchQuery, setUserSearchQuery] = useState('')
@@ -68,6 +144,7 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isResetModalOpen, setIsResetModalOpen] = useState(false)
   const [selectedUserForReset, setSelectedUserForReset] = useState<MockUser | null>(null)
+  const [editingUser, setEditingUser] = useState<MockUser | null>(null)
   const [resetNewPassword, setResetNewPassword] = useState('')
 
   // Estado de carga y mensajes
@@ -200,6 +277,48 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
 
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6 bg-background">
+      {editingUser && (
+        <RecordEditModal
+          title={`Editar colaborador ${editingUser.email}`}
+          initialValues={{
+            email: editingUser.email,
+            name: editingUser.name,
+            role: editingUser.role,
+            assignedBranch: editingUser.assignedBranch,
+            costCenter: editingUser.costCenter,
+          }}
+          fields={[
+            { name: 'email', label: 'Correo corporativo', readOnly: true },
+            { name: 'name', label: 'Nombre completo', required: true },
+            { name: 'role', label: 'Rol RBAC', type: 'select', options: Object.keys(ROLE_DISPLAY_NAMES) },
+            { name: 'assignedBranch', label: 'Sede', required: true },
+            { name: 'costCenter', label: 'Centro de costos', required: true },
+          ]}
+          onClose={() => setEditingUser(null)}
+          onSave={(values) => {
+            setLocalUsers((prev) =>
+              prev.map((item) =>
+                item.id === editingUser.id
+                  ? {
+                      ...item,
+                      name: values.name.trim(),
+                      role: values.role,
+                      assignedBranch: values.assignedBranch.trim(),
+                      costCenter: values.costCenter.trim(),
+                    }
+                  : item,
+              ),
+            )
+            handleGeneralAuditEvent('User', {
+              action: 'USER_UPDATED',
+              entityId: editingUser.id,
+              details: `Datos maestros de ${editingUser.name} actualizados (rol ${values.role}).`,
+            })
+            setFeedbackMessage({ type: 'success', text: `Colaborador ${values.name.trim()} actualizado.` })
+            setEditingUser(null)
+          }}
+        />
+      )}
       {/* Alerta de notificación si existe feedback */}
       {feedbackMessage && (
         <div
@@ -249,7 +368,17 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
           className="text-xs gap-1.5"
         >
           <Shield className="size-3.5" />
-          Roles y Permisos RBAC (4 Roles)
+          Roles y Permisos RBAC ({localRoles.length})
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === 'catalogs' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('catalogs')}
+          className="text-xs gap-1.5"
+        >
+          <Building2 className="size-3.5" />
+          Sedes, Bodegas y Cajas POS
         </Button>
         <Button
           type="button"
@@ -284,6 +413,16 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
         <Button
           type="button"
           size="sm"
+          variant={activeTab === 'parameters' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('parameters')}
+          className="text-xs gap-1.5"
+        >
+          <SlidersHorizontal className="size-3.5" />
+          Parámetros Generales
+        </Button>
+        <Button
+          type="button"
+          size="sm"
           variant={activeTab === 'consecutives' ? 'default' : 'outline'}
           onClick={() => setActiveTab('consecutives')}
           className="text-xs gap-1.5"
@@ -300,6 +439,16 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
         >
           <HardDrive className="size-3.5" />
           Copias de Seguridad (Google Drive)
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === 'uatReset' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('uatReset')}
+          className="text-xs gap-1.5"
+        >
+          <DatabaseZap className="size-3.5" />
+          Reinicio UAT
         </Button>
       </nav>
 
@@ -412,6 +561,18 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
                               <KeyRound className="size-3.5" />
                               <span className="hidden sm:inline">Clave</span>
                             </Button>
+                            <RecordLifecycleActions
+                              recordLabel={`Usuario ${u.name}`}
+                              recordKind="master"
+                              hide={{ toggle: true }}
+                              hasHistory={localAuditLogs.some((log) => log.userId === u.id)}
+                              historyDetail="el usuario tiene acciones registradas en la Bitácora"
+                              onEdit={() => setEditingUser(u)}
+                              onDelete={() => setLocalUsers((prev) => prev.filter((item) => item.id !== u.id))}
+                              onAudit={(action, details) =>
+                                handleGeneralAuditEvent('User', { action, entityId: u.id, details })
+                              }
+                            />
                           </div>
                         </td>
                       </tr>
@@ -489,6 +650,86 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
             </Card>
           </div>
 
+          {/* Catálogo administrable de Roles RBAC (Directriz 2) */}
+          <div className="overflow-x-auto rounded-lg border bg-card">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b bg-muted/60 uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5">Código Rol</th>
+                  <th scope="col" className="px-4 py-2.5">Nombre</th>
+                  <th scope="col" className="px-4 py-2.5">Alcance y Descripción</th>
+                  <th scope="col" className="px-4 py-2.5">Estado</th>
+                  <th scope="col" className="px-4 py-2.5 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {localRoles.map((r) => (
+                  <tr key={r.id} className={`hover:bg-muted/20 ${r.isActive ? '' : 'opacity-60'}`}>
+                    <td className="px-4 py-2.5 font-mono font-bold text-foreground">{r.code}</td>
+                    <td className="px-4 py-2.5 font-semibold text-foreground">{r.name}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{r.description}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge variant={r.isActive ? 'success' : 'muted'} className="text-[0.6875rem]">
+                        {r.isActive ? 'Activo' : 'Inactivo'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <RecordLifecycleActions
+                        recordLabel={`Rol ${r.code}`}
+                        recordKind="master"
+                        isActive={r.isActive}
+                        hasHistory={r.hasUsers}
+                        historyDetail="tiene colaboradores y políticas RLS asociadas"
+                        onEdit={() => setEditingRole(r)}
+                        onToggleActive={() =>
+                          setLocalRoles((prev) =>
+                            prev.map((item) => (item.id === r.id ? { ...item, isActive: !item.isActive } : item)),
+                          )
+                        }
+                        onDelete={() => setLocalRoles((prev) => prev.filter((item) => item.id !== r.id))}
+                        onAudit={(action, details) =>
+                          handleGeneralAuditEvent('Role', { action, entityId: r.id, details })
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {editingRole && (
+            <RecordEditModal
+              title={`Editar rol ${editingRole.code}`}
+              initialValues={{
+                code: editingRole.code,
+                name: editingRole.name,
+                description: editingRole.description,
+              }}
+              fields={[
+                { name: 'code', label: 'Código técnico', readOnly: true },
+                { name: 'name', label: 'Nombre visible', required: true },
+                { name: 'description', label: 'Descripción', type: 'textarea', required: true },
+              ]}
+              onClose={() => setEditingRole(null)}
+              onSave={(values) => {
+                setLocalRoles((prev) =>
+                  prev.map((item) =>
+                    item.id === editingRole.id
+                      ? { ...item, name: values.name.trim(), description: values.description.trim() }
+                      : item,
+                  ),
+                )
+                handleGeneralAuditEvent('Role', {
+                  action: 'ROLE_UPDATED',
+                  entityId: editingRole.id,
+                  details: `Rol ${editingRole.code} actualizado.`,
+                })
+                setEditingRole(null)
+              }}
+            />
+          )}
+
           {/* Tabla de Matriz de Permisos */}
           <div className="overflow-x-auto rounded-lg border bg-card">
             <table className="w-full text-left text-xs">
@@ -556,6 +797,11 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
         </section>
       )}
 
+      {/* PESTAÑA SEDES, BODEGAS, CENTROS DE COSTO Y CAJAS POS */}
+      {activeTab === 'catalogs' && (
+        <BranchesWarehousesTab onAuditEvent={(event) => handleGeneralAuditEvent('OrgCatalog', event)} />
+      )}
+
       {/* PESTAÑA 3: BITÁCORA DE AUDITORÍA (AUDIT LOG INMUTABLE) */}
       {activeTab === 'audit' && (
         <section aria-label="Bitácora de auditoría" className="flex flex-col gap-4">
@@ -584,6 +830,10 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
                 <option value="STATUS_TOGGLED">Cambio de estado</option>
                 <option value="PASSWORD_RESET">Restablecimiento clave</option>
                 <option value="ROLE_ASSIGNED">Asignación de roles</option>
+                <option value="TAX_RULE_CREATED">Creación concepto tributario</option>
+                <option value="TAX_RULE_UPDATED">Edición concepto tributario</option>
+                <option value="TAX_RULE_TOGGLED">Estado concepto tributario</option>
+                <option value="UVT_UPDATED">Actualización UVT</option>
                 <option value="BACKUP_SYNC">Respaldos en la nube</option>
                 <option value="SYSTEM_INITIALIZATION">Inicialización del sistema</option>
               </select>
@@ -639,233 +889,30 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
         </section>
       )}
 
-      {/* PESTAÑA 4: TERCEROS, CLIENTES, PROVEEDORES Y VALIDACIÓN EXÓGENA */}
-      {activeTab === 'thirdParties' && (
-        <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-sky-500/20 bg-sky-50/50 p-3 text-xs text-sky-950 dark:bg-sky-950/20 dark:text-sky-200">
-            <strong>Reglas SI / ENTONCES parametrizadas (Numerales 3, 16 y 20):</strong> Clasificación tributaria RUT determina retenciones a practicar o aplicar en ventas/compras. El interruptor <em>Obligado a Facturar = NO</em> genera automáticamente Documento Soporte a no obligados.
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted/60 uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-2.5">Identificación / Tipo</th>
-                  <th scope="col" className="px-3 py-2.5">Razón Social / Nombre</th>
-                  <th scope="col" className="px-3 py-2.5">Municipio (ICA)</th>
-                  <th scope="col" className="px-3 py-2.5">Clasificación RUT</th>
-                  <th scope="col" className="px-3 py-2.5">Switches Tributarios (Casillas RUT)</th>
-                  <th scope="col" className="px-3 py-2.5">Plazo / Cupo Crédito</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Semáforo Exógena</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                {THIRD_PARTIES_DEMO.map((tp) => (
-                  <tr key={tp.id} className="hover:bg-muted/30">
-                    <td className="px-3 py-2.5">
-                      <div className="font-mono font-semibold text-foreground">
-                        {tp.documentNumber}
-                        {tp.verificationDigit ? `-${tp.verificationDigit}` : ''}
-                      </div>
-                      <div className="text-[0.6875rem] text-muted-foreground">{tp.personType}</div>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-semibold text-foreground">{tp.nameOrBusinessName}</div>
-                      {tp.tradeName && <div className="text-[0.6875rem] text-muted-foreground">{tp.tradeName}</div>}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant="outline" className="text-[0.6875rem]">
-                        {tp.municipality}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge
-                        variant={tp.taxClassification.includes('Gran') ? 'warning' : 'outline'}
-                        className="text-[0.6875rem]"
-                      >
-                        {tp.taxClassification}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[0.625rem] font-medium ${
-                            tp.isIvaResponsible ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground line-through'
-                          }`}
-                        >
-                          IVA (48)
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[0.625rem] font-medium ${
-                            tp.isWithholdingAgent ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
-                          Rete (07)
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[0.625rem] font-medium ${
-                            tp.isSelfWithholding ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300' : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
-                          Autorret.
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[0.625rem] font-medium ${
-                            tp.isInvoiceObligated ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold'
-                          }`}
-                        >
-                          {tp.isInvoiceObligated ? 'Facturador (52)' : 'No Obligado -> Doc. Soporte'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-semibold text-foreground">{tp.creditDays} días</div>
-                      <div className="text-[0.6875rem] text-muted-foreground font-mono">
-                        Cupo: ${formatNumber(tp.creditLimitCOP)} COP
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {tp.isExogenaComplete ? (
-                        <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="size-3.5" /> Ficha Exógena OK
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-600 dark:text-amber-400">
-                          <AlertTriangle className="size-3.5" /> Ficha Incompleta Exógena
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* PESTAÑA 4: TERCEROS CON VALIDACIÓN DV MÓDULO 11 */}
+      {activeTab === 'thirdParties' && <ThirdPartiesTab onAuditEvent={(event) => handleGeneralAuditEvent('ThirdParty', event)} />}
 
       {/* PESTAÑA 5: MATRIZ DE IMPUESTOS Y RETENCIONES */}
       {activeTab === 'taxes' && (
-        <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-amber-500/20 bg-amber-50/50 p-3 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-200">
-            <strong>Regla Condicional de Base Mínima (Numerales 3 y 9):</strong> SI Subtotal &ge; Base Mínima &rarr; Aplicar % parametrizado; SI NO &rarr; Liquidación $0. Imputa automáticamente a la cuenta contable Débito o Crédito correspondiente.
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted/60 uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-2.5">Código / Concepto</th>
-                  <th scope="col" className="px-3 py-2.5">Tipo de Tributo</th>
-                  <th scope="col" className="px-3 py-2.5">Municipio</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Base Mínima ($)</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Tarifa (%)</th>
-                  <th scope="col" className="px-3 py-2.5">Cuenta PUC Débito</th>
-                  <th scope="col" className="px-3 py-2.5">Cuenta PUC Crédito</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                {TAX_PARAMS_DEMO.map((tax) => (
-                  <tr key={tax.id} className="hover:bg-muted/30">
-                    <td className="px-3 py-2.5 font-medium text-foreground">
-                      <div>{tax.concept}</div>
-                      <div className="font-mono text-[0.6875rem] text-muted-foreground">{tax.code}</div>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant="outline" className="text-[0.6875rem]">
-                        {tax.taxType}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{tax.municipality}</td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-foreground">
-                      ${formatNumber(tax.baseMinCOP)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-bold text-foreground">
-                      {tax.ratePercent}%
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[0.6875rem] text-muted-foreground">
-                      {tax.debitPucAccount}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[0.6875rem] text-muted-foreground">
-                      {tax.creditPucAccount}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TaxMatrixTab
+          uvtValue={taxUvtValue}
+          onUvtChange={handleSyncTaxUvtChange}
+          taxRules={taxRules}
+          onTaxRulesChange={setTaxRules}
+          onAuditEvent={handleTaxAuditEvent}
+        />
       )}
 
       {/* PESTAÑA 6: CONSECUTIVOS Y VIGENCIA DIAN */}
-      {activeTab === 'consecutives' && (
-        <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-rose-500/20 bg-rose-50/50 p-3 text-xs text-rose-950 dark:bg-rose-950/20 dark:text-rose-200">
-            <strong>Semáforo de Vigencia y Folios (Numerales 3, 12, 17 y 20):</strong> Alerta visual 🔴 si restan 15 días o menos para el vencimiento de la resolución DIAN, o resta menos del 10% de los folios autorizados.
-          </div>
+      {/* PARÁMETROS GENERALES: CERO REGLAS FIJAS EN CÓDIGO */}
+      {activeTab === 'parameters' && <SystemParametersTab onAuditEvent={(event) => handleGeneralAuditEvent('SystemParameter', event)} />}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted/60 uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-2.5">Tipo de Documento</th>
-                  <th scope="col" className="px-3 py-2.5">Prefijo</th>
-                  <th scope="col" className="px-3 py-2.5">Rango Autorizado</th>
-                  <th scope="col" className="px-3 py-2.5">Actual / Último</th>
-                  <th scope="col" className="px-3 py-2.5">% Uso Folios</th>
-                  <th scope="col" className="px-3 py-2.5">Resolución DIAN</th>
-                  <th scope="col" className="px-3 py-2.5">Vencimiento</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Alerta Vigencia</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                {CONSECUTIVES_DEMO.map((c) => {
-                  const isExpiring = c.remainingDays <= 15 || c.usedPercentage >= 90
-                  return (
-                    <tr key={c.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-2.5 font-semibold text-foreground">{c.documentType}</td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-foreground">{c.prefix}</td>
-                      <td className="px-3 py-2.5 font-mono text-muted-foreground">
-                        {c.rangeFrom} al {c.rangeTo}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-foreground">
-                        {c.prefix}-{c.currentNumber}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold tabular-nums text-foreground">{c.usedPercentage}%</span>
-                          <div className="h-1.5 w-16 rounded-full bg-muted overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${c.usedPercentage >= 90 ? 'bg-rose-500' : 'bg-emerald-500'}`}
-                              style={{ width: `${c.usedPercentage}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-[0.6875rem] text-muted-foreground">
-                        {c.dianResolution}
-                      </td>
-                      <td className="px-3 py-2.5 text-muted-foreground">
-                        {formatDate(c.expirationDate)} ({c.remainingDays} días)
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        {isExpiring ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-rose-500/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-rose-600 dark:text-rose-400">
-                            <AlertTriangle className="size-3.5" /> Resolución próxima a vencer / agotar folios
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 className="size-3.5" /> Vigente y suficiente
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      {activeTab === 'consecutives' && (
+        <ConsecutivesTab onAuditEvent={(event) => handleGeneralAuditEvent('DianResolution', event)} />
       )}
+
+      {/* REINICIO TRANSACCIONAL UAT */}
+      {activeTab === 'uatReset' && <UatResetTab onAuditEvent={(event) => handleGeneralAuditEvent('System', event)} />}
 
       {/* PESTAÑA 7: COPIAS DE SEGURIDAD Y GOOGLE DRIVE */}
       {activeTab === 'backups' && (
@@ -891,7 +938,7 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
               </div>
               <div>
                 <div className="text-xs font-medium text-muted-foreground">Última Ejecución</div>
-                <div className="text-sm font-bold text-foreground">Hoy 02:00:15 AM (UTC-5)</div>
+                <div className="text-sm font-bold text-foreground">Hoy 23:59:05 (UTC-5)</div>
               </div>
             </div>
 
@@ -901,7 +948,7 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
               </div>
               <div>
                 <div className="text-xs font-medium text-muted-foreground">Destino Externo Configurado</div>
-                <div className="text-sm font-bold text-foreground truncate">Google Drive: gerencia@velassanisaac.com</div>
+                <div className="text-sm font-bold text-foreground truncate">centro_operacional@vvcsanisaac.com</div>
               </div>
             </div>
           </div>
@@ -909,10 +956,10 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
           <div className="rounded-lg border bg-background p-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div>
-                <h4 className="text-sm font-semibold text-foreground">Registro de Trazabilidad de Respaldos (Numeral 24)</h4>
-                <p className="text-xs text-muted-foreground">Ejecución nocturna diaria: Supabase Postgres dump comprimido + upload a Google Drive</p>
+                <h3 className="text-sm font-semibold text-foreground">Registro de Trazabilidad de Respaldos (Numeral 24)</h3>
+                <p className="text-xs text-muted-foreground">Cron job diario 23:59:05 (UTC-5) · Nomenclatura: AÑO-MES-DIA_BACKUP-ERP_DETALLE.sql.gz · Destino: centro_operacional@vvcsanisaac.com</p>
               </div>
-              <Button size="sm" variant="outline" className="text-xs gap-1.5">
+              <Button type="button" size="sm" variant="outline" className="text-xs gap-1.5">
                 <RefreshCw className="size-3.5" /> Forzar Backup Ahora
               </Button>
             </div>
@@ -921,12 +968,12 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
               <div className="flex items-center justify-between py-2">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-emerald-500" />
-                  <span className="font-mono font-semibold">backup_san_isaac_20261027_0200.sql.gz</span>
+                  <span className="font-mono font-semibold">2026-10-27_BACKUP-ERP_COMPLETO.sql.gz</span>
                   <Badge variant="muted" className="text-[0.625rem]">42.8 MB</Badge>
                 </div>
                 <div className="flex items-center gap-3 text-muted-foreground">
                   <span>Supabase &rarr; Google Drive</span>
-                  <span className="font-mono">2026-10-27 02:00:15</span>
+                  <span className="font-mono">2026-10-27 23:59:05</span>
                   <Badge variant="success" className="text-[0.625rem]">Exitoso</Badge>
                 </div>
               </div>
@@ -934,12 +981,12 @@ export function AdministrationComplexView({ users, auditLogs = [], roles = [] }:
               <div className="flex items-center justify-between py-2">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-emerald-500" />
-                  <span className="font-mono font-semibold">backup_san_isaac_20261026_0200.sql.gz</span>
+                  <span className="font-mono font-semibold">2026-10-26_BACKUP-ERP_COMPLETO.sql.gz</span>
                   <Badge variant="muted" className="text-[0.625rem]">41.5 MB</Badge>
                 </div>
                 <div className="flex items-center gap-3 text-muted-foreground">
                   <span>Supabase &rarr; Google Drive</span>
-                  <span className="font-mono">2026-10-26 02:00:12</span>
+                  <span className="font-mono">2026-10-26 23:59:05</span>
                   <Badge variant="success" className="text-[0.625rem]">Exitoso</Badge>
                 </div>
               </div>
@@ -1209,6 +1256,30 @@ function AuditActionBadge({ action }: { action: string }) {
           Permiso Asignado
         </Badge>
       )
+    case 'TAX_RULE_CREATED':
+      return (
+        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem]">
+          Concepto Tributario
+        </Badge>
+      )
+    case 'TAX_RULE_UPDATED':
+      return (
+        <Badge variant="outline" className="border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-[0.625rem]">
+          Tributo Editado
+        </Badge>
+      )
+    case 'TAX_RULE_TOGGLED':
+      return (
+        <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[0.625rem]">
+          Estado Tributo
+        </Badge>
+      )
+    case 'UVT_UPDATED':
+      return (
+        <Badge variant="outline" className="border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[0.625rem]">
+          UVT Simulada
+        </Badge>
+      )
     case 'BACKUP_SYNC':
       return (
         <Badge variant="outline" className="border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[0.625rem]">
@@ -1229,143 +1300,3 @@ function AuditActionBadge({ action }: { action: string }) {
       )
   }
 }
-
-const THIRD_PARTIES_DEMO = [
-  {
-    id: 'tp-001',
-    personType: 'Jurídica (NIT)',
-    documentNumber: '860002145',
-    verificationDigit: '2',
-    nameOrBusinessName: 'Distribuidora Religiosa El Cirio Sagrado SAS',
-    tradeName: 'El Cirio Sagrado',
-    municipality: 'Bogotá D.C.',
-    taxClassification: 'Ordinario (05)',
-    isIvaResponsible: true,
-    isWithholdingAgent: false,
-    isSelfWithholding: false,
-    isInvoiceObligated: true,
-    creditDays: 30,
-    creditLimitCOP: 15000000,
-    isExogenaComplete: true,
-  },
-  {
-    id: 'tp-002',
-    personType: 'Jurídica (NIT)',
-    documentNumber: '899999068',
-    verificationDigit: '1',
-    nameOrBusinessName: 'Ecopetrol Refinería Barrancabermeja',
-    tradeName: 'Ecopetrol SAS',
-    municipality: 'Guaduas',
-    taxClassification: 'Gran Contribuyente (13)',
-    isIvaResponsible: true,
-    isWithholdingAgent: true,
-    isSelfWithholding: true,
-    isInvoiceObligated: true,
-    creditDays: 45,
-    creditLimitCOP: 80000000,
-    isExogenaComplete: true,
-  },
-  {
-    id: 'tp-003',
-    personType: 'Natural (CC)',
-    documentNumber: '79845210',
-    verificationDigit: undefined,
-    nameOrBusinessName: 'José Antonio Salamanca Gómez',
-    tradeName: 'Artesanías y Cirios Salamanca',
-    municipality: 'Chía',
-    taxClassification: 'Simple RST (47)',
-    isIvaResponsible: false,
-    isWithholdingAgent: false,
-    isSelfWithholding: false,
-    isInvoiceObligated: false, // Dispara Documento Soporte a no obligados
-    creditDays: 0,
-    creditLimitCOP: 0,
-    isExogenaComplete: false, // Ficha Incompleta para Exógena
-  },
-]
-
-const TAX_PARAMS_DEMO = [
-  {
-    id: 'tax-001',
-    code: 'IVA-19-VNT',
-    concept: 'IVA General en Ventas de Velas y Velones',
-    taxType: 'IVA',
-    municipality: 'Nacional',
-    baseMinCOP: 0,
-    ratePercent: 19,
-    debitPucAccount: '135515 (Anticipo)',
-    creditPucAccount: '240801 (IVA Generado)',
-  },
-  {
-    id: 'tax-002',
-    code: 'RET-COM-2.5',
-    concept: 'Retención en la Fuente por Compras Generales (Declarante)',
-    taxType: 'Retefuente',
-    municipality: 'Nacional',
-    baseMinCOP: 1245000,
-    ratePercent: 2.5,
-    debitPucAccount: '236540 (Retención Compras)',
-    creditPucAccount: '135515 (Retención a favor)',
-  },
-  {
-    id: 'tax-003',
-    code: 'ICA-GUADUAS-4',
-    concept: 'ICA / ReteICA Guaduas — Producción Velas (Acuerdos 36/2020 y 02/2021 Cód. 101)',
-    taxType: 'ReteICA',
-    municipality: 'Guaduas',
-    baseMinCOP: 0,
-    ratePercent: 0.4,
-    debitPucAccount: '241205 / 236801 (ReteICA Guaduas)',
-    creditPucAccount: '135518 (ReteICA a favor)',
-  },
-  {
-    id: 'tax-004',
-    code: 'AUT-RENTA-0.4',
-    concept: 'Autorretención Especial en Renta (Decreto 1625 - CIIU 3290)',
-    taxType: 'Autorretención Renta',
-    municipality: 'Nacional',
-    baseMinCOP: 0,
-    ratePercent: 0.8,
-    debitPucAccount: '135595 (Autorretención a favor)',
-    creditPucAccount: '236575 (Autorretención por pagar)',
-  },
-]
-
-const CONSECUTIVES_DEMO = [
-  {
-    id: 'con-001',
-    documentType: 'Factura Electrónica de Venta',
-    prefix: 'FEV',
-    rangeFrom: 1,
-    rangeTo: 5000,
-    currentNumber: 4820,
-    dianResolution: 'Res. 187640002158 del 2025-11-15',
-    expirationDate: '2026-11-15T00:00:00.000Z',
-    remainingDays: 19,
-    usedPercentage: 96, // > 90% folios -> Alerta
-  },
-  {
-    id: 'con-002',
-    documentType: 'Documento Soporte a No Obligados',
-    prefix: 'DS',
-    rangeFrom: 1,
-    rangeTo: 2000,
-    currentNumber: 310,
-    dianResolution: 'Res. 187640009941 del 2026-01-20',
-    expirationDate: '2027-01-20T00:00:00.000Z',
-    remainingDays: 85,
-    usedPercentage: 15,
-  },
-  {
-    id: 'con-003',
-    documentType: 'Documento Equivalente POS (Tiendas)',
-    prefix: 'POS',
-    rangeFrom: 1,
-    rangeTo: 10000,
-    currentNumber: 1450,
-    dianResolution: 'Res. 187640003310 del 2026-02-10',
-    expirationDate: '2026-11-05T00:00:00.000Z',
-    remainingDays: 9, // <= 15 días -> Alerta
-    usedPercentage: 14,
-  },
-]
