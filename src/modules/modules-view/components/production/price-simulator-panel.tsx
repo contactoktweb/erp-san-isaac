@@ -8,7 +8,7 @@ import { formatCurrency } from '@/lib/config'
 import {
   MAX_MARGIN_PERCENT,
   MIN_MARGIN_PERCENT,
-  MIN_PROFITABLE_MARGIN_PERCENT,
+  getMinProfitableMarginPercent,
   calculatePriceWithIva,
   calculatePriceWithoutIva,
   type SalesChannelKey,
@@ -136,7 +136,7 @@ export function PriceSimulatorPanel({ totalUnitCost }: PriceSimulatorPanelProps)
           const margin = margins[channel.key]
           const priceWithoutIva = calculatePriceWithoutIva(totalUnitCost, margin)
           const priceWithIva = calculatePriceWithIva(priceWithoutIva)
-          const isBelowMinProfitable = margin < MIN_PROFITABLE_MARGIN_PERCENT
+          const isBelowMinProfitable = margin < getMinProfitableMarginPercent()
           const validationError = rangeErrors[channel.key]
 
           return (
@@ -226,7 +226,7 @@ export function PriceSimulatorPanel({ totalUnitCost }: PriceSimulatorPanelProps)
                 >
                   <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
                   <span>
-                    Alerta: Margen inferior al mínimo rentable ({MIN_PROFITABLE_MARGIN_PERCENT}%)
+                    Alerta: Margen inferior al mínimo rentable ({getMinProfitableMarginPercent()}%)
                   </span>
                 </div>
               )}

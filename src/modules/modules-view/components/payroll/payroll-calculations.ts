@@ -1,9 +1,10 @@
 import type { PayrollWorker } from '@/database/schemas'
 import {
-  ART_114_1_SMMLV_LIMIT,
   FISCAL_PARAMETERS,
+  getArt114SmmlvLimit,
   smmlvToPesos,
 } from '@/lib/fiscal-parameters'
+import { getNumericParameter, getRateParameter } from '@/lib/system-parameters'
 
 export type CostCenterCode = 'CC-100' | 'CC-200' | 'CC-300' | 'CC-400'
 export type ArlRiskCode = 'I' | 'II' | 'III'
@@ -96,6 +97,34 @@ export interface NovedadSubtypeOption {
   isDaily?: boolean
 }
 
+/** Formatea un porcentaje para etiquetas: 25 → "25%", 8.33 → "8,33%" */
+function formatPercentLabel(percent: number): string {
+  return `${percent.toLocaleString('es-CO', { maximumFractionDigits: 3 })}%`
+}
+
+/**
+ * Crea un subtipo de novedad cuyo factor y etiqueta se resuelven en tiempo de
+ * ejecución desde Parámetros Generales (cambian al editar el parámetro o al
+ * entrar en vigencia una nueva versión, p. ej. dominical 100 % en jul 2027).
+ */
+function createParametrizedSubtype(
+  value: string,
+  buildLabel: () => string,
+  resolveHourlyFactor: () => number,
+): NovedadSubtypeOption {
+  return {
+    value,
+    get label() {
+      return buildLabel()
+    },
+    get hourlyFactor() {
+      return resolveHourlyFactor()
+    },
+  }
+}
+
+const pct = (key: string) => getNumericParameter(key)
+
 export const NOVEDAD_CATEGORY_CONFIG: Record<
   PayrollNovedadCategory,
   {
@@ -110,10 +139,33 @@ export const NOVEDAD_CATEGORY_CONFIG: Record<
     impact: 'earning_salary',
     unitLabel: 'horas',
     subtypes: [
-      { value: 'HED', label: 'Hora Extra Diurna (+25%)', hourlyFactor: 1.25 },
-      { value: 'HEN', label: 'Hora Extra Nocturna (+75%)', hourlyFactor: 1.75 },
-      { value: 'HEDDF', label: 'Hora Extra Diurna Dom./Festiva (+100%)', hourlyFactor: 2.0 },
-      { value: 'HENDF', label: 'Hora Extra Nocturna Dom./Festiva (+150%)', hourlyFactor: 2.5 },
+      createParametrizedSubtype(
+        'HED',
+        () => `Hora Extra Diurna (+${formatPercentLabel(pct('nomina.recargo_extra_diurna'))})`,
+        () => 1 + pct('nomina.recargo_extra_diurna') / 100,
+      ),
+      createParametrizedSubtype(
+        'HEN',
+        () => `Hora Extra Nocturna (+${formatPercentLabel(pct('nomina.recargo_extra_nocturna'))})`,
+        () => 1 + pct('nomina.recargo_extra_nocturna') / 100,
+      ),
+      // Extra dominical = hora ordinaria + % extra + % recargo dominical vigente
+      createParametrizedSubtype(
+        'HEDDF',
+        () =>
+          `Hora Extra Diurna Dom./Festiva (+${formatPercentLabel(
+            pct('nomina.recargo_extra_diurna') + pct('nomina.recargo_dominical_festivo'),
+          )})`,
+        () => 1 + (pct('nomina.recargo_extra_diurna') + pct('nomina.recargo_dominical_festivo')) / 100,
+      ),
+      createParametrizedSubtype(
+        'HENDF',
+        () =>
+          `Hora Extra Nocturna Dom./Festiva (+${formatPercentLabel(
+            pct('nomina.recargo_extra_nocturna') + pct('nomina.recargo_dominical_festivo'),
+          )})`,
+        () => 1 + (pct('nomina.recargo_extra_nocturna') + pct('nomina.recargo_dominical_festivo')) / 100,
+      ),
     ],
   },
   recargos: {
@@ -121,9 +173,25 @@ export const NOVEDAD_CATEGORY_CONFIG: Record<
     impact: 'earning_salary',
     unitLabel: 'horas',
     subtypes: [
-      { value: 'RN', label: 'Recargo Nocturno Ordinario (+35%)', hourlyFactor: 0.35 },
-      { value: 'RDF', label: 'Recargo Dominical o Festivo (+80%)', hourlyFactor: 0.8 },
-      { value: 'RNF', label: 'Recargo Nocturno Dominical/Festivo (+115%)', hourlyFactor: 1.15 },
+      createParametrizedSubtype(
+        'RN',
+        () => `Recargo Nocturno Ordinario (+${formatPercentLabel(pct('nomina.recargo_nocturno'))})`,
+        () => pct('nomina.recargo_nocturno') / 100,
+      ),
+      // Dominical/festivo gradual: 80 % (2025) → 90 % (jul 2026) → 100 % (jul 2027)
+      createParametrizedSubtype(
+        'RDF',
+        () => `Recargo Dominical o Festivo (+${formatPercentLabel(pct('nomina.recargo_dominical_festivo'))})`,
+        () => pct('nomina.recargo_dominical_festivo') / 100,
+      ),
+      createParametrizedSubtype(
+        'RNF',
+        () =>
+          `Recargo Nocturno Dominical/Festivo (+${formatPercentLabel(
+            pct('nomina.recargo_nocturno') + pct('nomina.recargo_dominical_festivo'),
+          )})`,
+        () => (pct('nomina.recargo_nocturno') + pct('nomina.recargo_dominical_festivo')) / 100,
+      ),
     ],
   },
   comisiones: {
@@ -156,49 +224,99 @@ export const NOVEDAD_CATEGORY_CONFIG: Record<
   },
 }
 
-/** Constantes legales y contables centralizadas para liquidación de nómina */
+/**
+ * Tasas legales y contables de nómina resueltas desde Parámetros Generales.
+ * Las propiedades conservan los nombres históricos para no romper consumidores,
+ * pero ningún valor está escrito en código: todos se leen del parámetro vigente
+ * (p. ej. divisor 210 h desde el 15 jul 2026 — Ley 2101 de 2021 / Ley 2466 de 2025).
+ */
 export const PAYROLL_RATES = {
-  DAYS_IN_STANDARD_MONTH: 30,
-  MONTHLY_ORDINARY_HOURS: 220,
-  TRANSPORT_ALLOWANCE_SMMLV_LIMIT: 2,
-  EMPLOYEE_HEALTH: 0.04,
-  EMPLOYEE_PENSION: 0.04,
-  EMPLOYER_PENSION: 0.12,
-  EMPLOYER_CAJA: 0.04,
+  get DAYS_IN_STANDARD_MONTH() {
+    return getNumericParameter('nomina.dias_mes_estandar')
+  },
+  get MONTHLY_ORDINARY_HOURS() {
+    return getNumericParameter('nomina.divisor_horas_mensuales')
+  },
+  /** Hora de inicio del recargo nocturno (formato 24 h): 19 = 7:00 p. m. */
+  get NIGHT_SHIFT_START_HOUR() {
+    return getNumericParameter('nomina.hora_inicio_nocturno')
+  },
+  get NIGHT_SHIFT_END_HOUR() {
+    return getNumericParameter('nomina.hora_fin_nocturno')
+  },
+  get TRANSPORT_ALLOWANCE_SMMLV_LIMIT() {
+    return getNumericParameter('nomina.tope_auxilio_transporte_smmlv')
+  },
+  get EMPLOYEE_HEALTH() {
+    return getRateParameter('nomina.salud_empleado')
+  },
+  get EMPLOYEE_PENSION() {
+    return getRateParameter('nomina.pension_empleado')
+  },
+  get EMPLOYER_PENSION() {
+    return getRateParameter('nomina.pension_empleador')
+  },
+  get EMPLOYER_CAJA() {
+    return getRateParameter('nomina.caja_compensacion')
+  },
   /** Tarifa ARL ponderada promedio de planta (Riesgos I, II y III) usada en PILA consolidada */
-  EMPLOYER_ARL_WEIGHTED: 0.0172,
-  /** Tarifa de ahorro patronal Art. 114-1 E.T.: Salud 8.5% + SENA 2% + ICBF 3% */
-  EMPLOYER_EXEMPT_SAVING: 0.135,
-  EMPLOYER_HEALTH: 0.085,
-  EMPLOYER_PARAFISCAL_SENA_ICBF: 0.05,
-  PROVISION_CESANTIAS: 0.0833,
-  PROVISION_INTERESES: 0.01,
-  PROVISION_PRIMA: 0.0833,
-  PROVISION_VACACIONES: 0.0417,
-} as const
+  get EMPLOYER_ARL_WEIGHTED() {
+    return getRateParameter('nomina.arl_ponderada')
+  },
+  /** Ahorro patronal Art. 114-1 E.T.: Salud + SENA + ICBF de no exonerados */
+  get EMPLOYER_EXEMPT_SAVING() {
+    return (
+      getRateParameter('nomina.salud_empleador') +
+      getRateParameter('nomina.sena') +
+      getRateParameter('nomina.icbf')
+    )
+  },
+  get EMPLOYER_HEALTH() {
+    return getRateParameter('nomina.salud_empleador')
+  },
+  get EMPLOYER_PARAFISCAL_SENA_ICBF() {
+    return getRateParameter('nomina.sena') + getRateParameter('nomina.icbf')
+  },
+  get PROVISION_CESANTIAS() {
+    return getRateParameter('nomina.provision_cesantias')
+  },
+  get PROVISION_INTERESES() {
+    return getRateParameter('nomina.provision_intereses_cesantias')
+  },
+  get PROVISION_PRIMA() {
+    return getRateParameter('nomina.provision_prima')
+  },
+  get PROVISION_VACACIONES() {
+    return getRateParameter('nomina.provision_vacaciones')
+  },
+}
 
-export const ARL_RISK_OPTIONS: Record<
-  ArlRiskCode,
-  { code: ArlRiskCode; label: string; rate: number; fullLabel: string }
-> = {
-  I: {
-    code: 'I',
-    label: 'Riesgo I (0.522%)',
-    rate: 0.00522,
-    fullLabel: 'Riesgo I (0.522% - Administrativo / Comercial)',
-  },
-  II: {
-    code: 'II',
-    label: 'Riesgo II (1.044%)',
-    rate: 0.01044,
-    fullLabel: 'Riesgo II (1.044% - Manufactura / Logística)',
-  },
-  III: {
-    code: 'III',
-    label: 'Riesgo III (2.436%)',
-    rate: 0.02436,
-    fullLabel: 'Riesgo III (2.436% - Térmico / Fundición / Mantenimiento)',
-  },
+interface ArlRiskOption {
+  code: ArlRiskCode
+  label: string
+  rate: number
+  fullLabel: string
+}
+
+function createArlRiskOption(code: ArlRiskCode, parameterKey: string, activity: string): ArlRiskOption {
+  return {
+    code,
+    get rate() {
+      return getRateParameter(parameterKey)
+    },
+    get label() {
+      return `Riesgo ${code} (${formatPercentLabel(getNumericParameter(parameterKey))})`
+    },
+    get fullLabel() {
+      return `Riesgo ${code} (${formatPercentLabel(getNumericParameter(parameterKey))} - ${activity})`
+    },
+  }
+}
+
+export const ARL_RISK_OPTIONS: Record<ArlRiskCode, ArlRiskOption> = {
+  I: createArlRiskOption('I', 'nomina.arl_clase_i', 'Administrativo / Comercial'),
+  II: createArlRiskOption('II', 'nomina.arl_clase_ii', 'Manufactura / Logística'),
+  III: createArlRiskOption('III', 'nomina.arl_clase_iii', 'Térmico / Fundición / Mantenimiento'),
 }
 
 export interface CostCenterAccountMapping {
@@ -292,7 +410,7 @@ export function resolveCostCenterCode(costCenter?: string, department?: string):
 
 /** Tope de exoneración Art. 114-1 E.T. en pesos, calculado desde FISCAL_PARAMETERS */
 export function getArt114ThresholdCOP(): number {
-  return smmlvToPesos(ART_114_1_SMMLV_LIMIT, FISCAL_PARAMETERS.smmlvCOP)
+  return smmlvToPesos(getArt114SmmlvLimit(), FISCAL_PARAMETERS.smmlvCOP)
 }
 
 /** Valida exoneración de Salud patronal, SENA e ICBF (< 10 SMMLV) */
@@ -706,7 +824,7 @@ export function buildPilaFlatFileContent(summary: PayrollComputedSummary): strin
     `Periodo Nómina   : ${summary.period.label}`,
     `Configuración IBC: ${summary.ibcMode === '30d' ? '30 días estándar' : 'Días reales laborados'}`,
     `Fecha Generación : ${todayIso}`,
-    `Tope Art. 114-1  : ${ART_114_1_SMMLV_LIMIT} SMMLV (${FISCAL_PARAMETERS.smmlvCOP.toLocaleString('es-CO')} COP c/u)`,
+    `Tope Art. 114-1  : ${getArt114SmmlvLimit()} SMMLV (${FISCAL_PARAMETERS.smmlvCOP.toLocaleString('es-CO')} COP c/u)`,
     '--------------------------------------------------------------------------------',
     'REGISTRO TIPO 01 (ENCABEZADO OPERADOR)',
     `01|0001|NI|901473704|4|VELAS VELONES Y CIRIOS SAN ISAAC SAS|${summary.period.id}|${padNum(summary.workersComputed.length, 4)}|${padNum(summary.totalPilaIbcCOP, 12)}`,

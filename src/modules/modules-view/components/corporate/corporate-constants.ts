@@ -1,4 +1,5 @@
 import type { ShareholderRecord } from '@/database/schemas'
+import { getNumericParameter } from '@/lib/system-parameters'
 
 export const CORPORATE_COMPANY = {
   legalName: 'Velas, Velones y Cirios San Isaac SAS',
@@ -11,10 +12,14 @@ export const CORPORATE_COMPANY = {
   legalRepresentativeName: 'Edwin Mateo Ramírez Silva',
   legalRepresentativeDoc: 'CC 1.072.752.788',
   authorizedShares: 500,
-  nominalValuePerShareCOP: 300_000,
-  authorizedCapitalCOP: 150_000_000,
+  get nominalValuePerShareCOP() {
+    return getNumericParameter('comercial.valor_nominal_accion')
+  },
+  get authorizedCapitalCOP() {
+    return this.authorizedShares * this.nominalValuePerShareCOP
+  },
   maxPaymentYearsLey1258: 2,
-} as const
+}
 
 export const PUC_EQUITY_ACCOUNTS = [
   {

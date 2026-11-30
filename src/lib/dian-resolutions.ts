@@ -7,6 +7,8 @@
  * En Fase 3 se reemplaza por la consulta a la tabla `resoluciones_dian`.
  */
 
+import { getNumericParameter } from '@/lib/system-parameters'
+
 export interface DianResolution {
   id: string
   documentType: string
@@ -57,16 +59,25 @@ export const DIAN_RESOLUTIONS: DianResolution[] = [
 ]
 
 /**
- * Regla única de alerta temprana (acordada con San Isaac SAS):
- *  - Crítica:    ≤ 15 días para vencer  o  < 10 % de folios disponibles
- *  - Preventiva: ≤ 30 días para vencer  o  < 200 folios disponibles
+ * Regla única de alerta temprana (acordada con San Isaac SAS), parametrizada en
+ * Administración → Parámetros Generales → Comercial / Resoluciones DIAN:
+ *  - Crítica:    ≤ N días para vencer  o  < N % de folios disponibles
+ *  - Preventiva: ≤ N días para vencer  o  < N folios disponibles
  */
 export const RESOLUTION_ALERT_RULE = {
-  criticalDays: 15,
-  criticalFolioPercent: 10,
-  preventiveDays: 30,
-  preventiveFolios: 200,
-} as const
+  get criticalDays() {
+    return getNumericParameter('comercial.resolucion_dias_critica')
+  },
+  get criticalFolioPercent() {
+    return getNumericParameter('comercial.resolucion_folios_pct_critica')
+  },
+  get preventiveDays() {
+    return getNumericParameter('comercial.resolucion_dias_preventiva')
+  },
+  get preventiveFolios() {
+    return getNumericParameter('comercial.resolucion_folios_preventiva')
+  },
+}
 
 export type ResolutionAlertLevel = 'expired' | 'critical' | 'preventive' | 'ok'
 

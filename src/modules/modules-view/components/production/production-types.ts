@@ -1,7 +1,10 @@
 import type { ProductionOrder } from '@/database/schemas'
+import { getNumericParameter, getRateParameter } from '@/lib/system-parameters'
 
-export const IVA_RATE = 0.19
-export const MIN_PROFITABLE_MARGIN_PERCENT = 15
+/** Tarifa general de IVA vigente (parámetro `tributario.iva_general`), ej. 0.19 */
+export const getIvaRate = () => getRateParameter('tributario.iva_general')
+/** Piso mínimo de margen rentable en % (parámetro `produccion.margen_minimo_rentable`) */
+export const getMinProfitableMarginPercent = () => getNumericParameter('produccion.margen_minimo_rentable')
 export const MIN_MARGIN_PERCENT = 0
 export const MAX_MARGIN_PERCENT = 99
 
@@ -53,7 +56,7 @@ export function calculatePriceWithoutIva(totalUnitCost: number, marginPercent: n
 }
 
 export function calculatePriceWithIva(priceWithoutIva: number): number {
-  return Math.round(priceWithoutIva * (1 + IVA_RATE))
+  return Math.round(priceWithoutIva * (1 + getIvaRate()))
 }
 
 export function formatAccountingStatusDisplay(

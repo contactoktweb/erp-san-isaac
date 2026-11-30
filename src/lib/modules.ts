@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-export type ModuleStatus = 'En desarrollo' | 'Próximamente'
+export type ModuleStatus = 'Fase 3' | 'En desarrollo' | 'Próximamente'
 
 export type FunctionStatus = 'Disponible' | 'Pendiente'
 
@@ -48,7 +48,7 @@ export const MODULES: ModuleItem[] = [
       'Gestión centralizada de accesos, roles, sedes, bodegas, terceros y parámetros generales de la empresa.',
     area: 'Base del sistema',
     icon: Settings,
-    status: 'En desarrollo',
+    status: 'Fase 3',
     entityName: 'Usuarios y roles del sistema',
     functions: [
       {
@@ -79,51 +79,51 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Sedes',
         description: 'Administración de sedes operativas, comerciales y plantas de fabricación.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Bodegas',
         description: 'Zonas de almacenamiento de materias primas, insumos y producto terminado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Centros de costos',
         description: 'Estructura para la imputación precisa de gastos y costos operacionales.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Terceros',
-        description: 'Directorio maestro unificado de personas naturales y jurídicas relacionadas.',
-        status: 'Pendiente',
+        description: 'Directorio maestro unificado de personas naturales y jurídicas relacionadas con validación NIT Módulo 11.',
+        status: 'Disponible',
       },
       {
         name: 'Clientes',
         description: 'Clasificación comercial, plazos de pago, listas de precios y cupos asignados.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Proveedores',
-        description: 'Catálogo de abastecedores con condiciones comerciales y datos bancarios.',
-        status: 'Pendiente',
+        description: 'Catálogo de abastecedores con condiciones comerciales y clasificación tributaria.',
+        status: 'Disponible',
       },
       {
         name: 'Consecutivos',
-        description: 'Numeración oficial para pedidos, remisiones, comprobantes y órdenes de fábrica.',
-        status: 'Pendiente',
+        description: 'Numeración oficial, resoluciones DIAN y alertas de vigencia para pedidos, facturas y órdenes.',
+        status: 'Disponible',
       },
       {
         name: 'Impuestos',
-        description: 'Configuración de tarifas de IVA, retenciones en la fuente, ICA y autorretenciones.',
-        status: 'Pendiente',
+        description: 'Configuración de tarifas de IVA, retenciones en la fuente, ICA Guaduas y autorretenciones ligadas a UVT.',
+        status: 'Disponible',
       },
       {
         name: 'Configuraciones generales',
-        description: 'Parámetros del sistema, moneda base COP y políticas operativas.',
-        status: 'Pendiente',
+        description: 'Parámetros universales editables por dominio con vigencias fechadas e historial de auditoría.',
+        status: 'Disponible',
       },
       {
         name: 'Auditoría básica',
-        description: 'Registro de trazabilidad sobre creaciones, ediciones y accesos al sistema.',
+        description: 'Registro de trazabilidad sobre creaciones, ediciones, desactivaciones y eliminaciones.',
         status: 'Disponible',
       },
       {
@@ -134,11 +134,16 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Registro de puntos de venta (POS)',
         description: 'Parametrización de mostradores, cajas físicas y tiendas vinculadas a sedes y bodegas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Copias de seguridad y Google Drive',
         description: 'Copia diaria nocturna automatizada de Supabase hacia Google Drive con trazabilidad y alertas.',
+        status: 'Disponible',
+      },
+      {
+        name: 'Reinicio transaccional UAT',
+        description: 'Utilidad protegida para limpiar datos de prueba UAT preservando la parametrización oficial.',
         status: 'Disponible',
       },
     ],
@@ -150,43 +155,43 @@ export const MODULES: ModuleItem[] = [
       'Control de existencias de parafinas, pabilos, colorantes, velones y cirios con unidades base, PEPS y lotes.',
     area: 'Operación',
     icon: Boxes,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Existencias y lotes de inventario',
     functions: [
       {
         name: 'Catálogo unificado y tienda web',
         description: 'Catálogo maestro con código/SKU sincronizado y switch de visibilidad para venta directa/web.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Presentaciones comerciales y unidades base',
         description: 'Conversión a unidad base (kg/unidad) para Unidad (1), Docena (12), Paquete, Display, Presentación Caja y Bulto.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Lotes y asignación PEPS automática',
         description: 'Trazabilidad por lote con sugerencia automática PEPS (FIFO) al momento de empacar pedidos.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Descuento de stock en empaque y reversión',
         description: 'Descargue inmediato al sellar cajas y reingreso automático al inventario disponible si se anula o corrige.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Bodegas operativas',
         description: 'Bodega Principal de Producto Terminado (Planta) y bodegas secundarias de insumos y materias primas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Movimientos y traslados',
         description: 'Registro formal de entradas, salidas, mermas de fundición y traslados entre bodegas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Ajustes y conteo físico',
         description: 'Correcciones periódicas de existencias por arqueo físico en planta.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Kardex valorizado (PEPS o Promedio Ponderado)',
@@ -212,48 +217,48 @@ export const MODULES: ModuleItem[] = [
       'Fichas técnicas, órdenes de fabricación, hoja de costos paramétrica y simulador de precios de venta.',
     area: 'Operación',
     icon: Factory,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Órdenes de producción, recetas y costos',
     functions: [
       {
         name: 'Hoja de costos paramétrica',
         description: 'Cálculo del costo unitario total: Insumos con % de merma + Mano de Obra Directa (MOD) + CIF/Energéticos.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Simulador dinámico de precios',
         description: 'Cálculo de precio sugerido sin IVA por canal comercial: Detal (60%), Mayoreo (35%) y Distribuidor (20%).',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Fórmulas y recetas versionadas',
         description: 'Dosificación exacta de ceras, parafinas, esencias, colorantes y pabilos con historial de versiones.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Órdenes de producción',
         description: 'Programación y seguimiento de lotes de fabricación por línea de moldeo, vaciado o prensado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Consumos reales y mermas',
         description: 'Registro de consumos teóricos vs reales y control de pérdidas térmicas de fundición.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Reprocesos y rendimientos',
         description: 'Recuperación de cera sobrante para pailas y análisis de eficiencia por kilogramo procesado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Mano de obra directa (MOD)',
         description: 'Tarifa horaria por operario imputada a las etapas de prensado, llenado y empaque.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Costos indirectos y energéticos (CIF)',
         description: 'Prorrateo de gas en calderas, energía eléctrica, arriendo de planta y supervisión.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
     ],
   },
@@ -264,13 +269,13 @@ export const MODULES: ModuleItem[] = [
       'Adquisición de insumos industriales, control de recepciones, órdenes de compra y programación de pagos.',
     area: 'Operación',
     icon: Truck,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Órdenes de compra y cuentas por pagar',
     functions: [
       {
         name: 'Órdenes de compra',
-        description: 'Generación, aprobación y envío formal de requerimientos de abastecimiento.',
-        status: 'Pendiente',
+        description: 'Generación, edición, anulación y seguimiento de requerimientos de abastecimiento con tope estatutario.',
+        status: 'Disponible',
       },
       {
         name: 'Compras',
@@ -290,7 +295,7 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Cuentas por pagar',
         description: 'Estado de obligaciones vigentes con proveedores de cera, pabilo y material de empaque.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Pagos',
@@ -299,8 +304,8 @@ export const MODULES: ModuleItem[] = [
       },
       {
         name: 'Saldos',
-        description: 'Monitoreo de compromisos por vencer y deudas vencidas para planificación de tesorería.',
-        status: 'Pendiente',
+        description: 'Monitoreo de compromisos por vencer y deudas vencidas con semáforo CXP para tesorería.',
+        status: 'Disponible',
       },
       {
         name: 'Historial',
@@ -317,6 +322,11 @@ export const MODULES: ModuleItem[] = [
         description: 'Emisión de Documento Soporte a no obligados ante la DIAN y resguardo digital de facturas/remisiones.',
         status: 'Disponible',
       },
+      {
+        name: 'Eventos RADIAN (030 · 032 · 033)',
+        description: 'Control de Acuse, Recibo del bien/servicio y Aceptación expresa en compras a crédito (Art. 616-1 E.T.).',
+        status: 'Disponible',
+      },
     ],
   },
   {
@@ -326,48 +336,48 @@ export const MODULES: ModuleItem[] = [
       'Gestor dinámico de pedidos por fechas, empaque progresivo en cajas combinadas, alertas de entrega y cartera.',
     area: 'Finanzas y legal',
     icon: ShoppingCart,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Gestor de pedidos complejos y empaque',
     functions: [
       {
         name: 'Gestor dinámico de pedidos y plazos',
         description: 'Cálculo automático de ventana de días (Entrega - Recepción), días transcurridos y cuenta regresiva de atraso.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Alistamiento progresivo multi-pedido',
         description: 'Capacidad de gestionar múltiples pedidos abiertos simultáneamente durante temporadas altas de producción.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Cajas de empaque combinadas (mixtas)',
         description: 'Asignación flexible de múltiples referencias en una misma caja física numerada internamente (Caja X de N).',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Bloqueo de sobre-empaque y corrección',
         description: 'Bloqueo estricto si se intenta empacar de más y recálculo inmediato de saldos al corregir cantidades en caja.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Semáforo dinámico de alertas',
         description: 'Monitoreo visual: 🟢 En plazo, 🟡 Preventivo (≤3 días), 🔴 Vencido/Retraso y 🔵 100% Empacado.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Origen dual y Tienda en Línea',
         description: 'Consecutivo maestro PED-2026-XXXX con campo visible para N° de Orden Web (ej. WEB-1045) y búsqueda dual.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Conversión directa a Venta y Factura',
         description: 'Habilitación de botón directo al 100% de empaque para precargar datos y emitir Factura Electrónica DIAN.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Packing List y Rótulos PDF',
         description: 'Generación descargable de lista de empaque por pedido desglosado por caja y rótulos de identificación.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Cotizaciones y cartera de clientes',
@@ -383,7 +393,7 @@ export const MODULES: ModuleItem[] = [
       'Control de mostradores físicos, apertura y cierre de caja, arqueos con semáforo, medios de pago mixtos y Documento Equivalente POS.',
     area: 'Finanzas y legal',
     icon: Store,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Turnos de caja, ventas de mostrador y POS',
     functions: [
       {
@@ -420,38 +430,38 @@ export const MODULES: ModuleItem[] = [
       'Plan único de cuentas (PUC), comprobantes de diario, causaciones, libro mayor y balances de prueba.',
     area: 'Finanzas y legal',
     icon: BookOpen,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Plan de cuentas y comprobantes contables',
     functions: [
       {
         name: 'Catálogo de cuentas',
-        description: 'Estructura jerárquica del PUC comercial adaptado a la industria de manufactura.',
-        status: 'Pendiente',
+        description: 'Estructura jerárquica del PUC comercial adaptado a la industria de manufactura con CRUD condicional.',
+        status: 'Disponible',
       },
       {
         name: 'Comprobantes',
-        description: 'Registro de asientos de diario, ajustes de fin de mes, notas de contabilidad e ingresos.',
-        status: 'Pendiente',
+        description: 'Registro de asientos de diario, notas de contabilidad, egresos y reverso con contra-asiento.',
+        status: 'Disponible',
       },
       {
         name: 'Débito y crédito',
         description: 'Validación en tiempo real de partida doble balanceada en cada registro.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Terceros y centros de costos',
         description: 'Asociación obligatoria de NIT y centro operativo en cada asiento para analítica contable.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Libro diario',
         description: 'Cronología completa y foliada de transacciones económicas de la empresa.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Libro mayor',
         description: 'Saldos acumulados y movimientos mensuales cuenta por cuenta.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Auxiliares',
@@ -466,12 +476,12 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Cierre de periodos',
         description: 'Bloqueo mensual y anual para salvaguardar la integridad de la información fiscal.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Estados financieros básicos',
         description: 'Generación preliminar de Estado de Situación Financiera y Estado de Resultados.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Ajustes',
@@ -481,7 +491,7 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Exportación para el contador',
         description: 'Descarga en hojas de cálculo y archivos planos estructurados para revisión contable externa.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Estados financieros NIIF y revelaciones',
@@ -512,23 +522,23 @@ export const MODULES: ModuleItem[] = [
       'Facturas electrónicas de venta, documentos soporte y nómina electrónica con estado de transmisión oficial.',
     area: 'Finanzas y legal',
     icon: FileCheck2,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Facturas electrónicas y documentos fiscales DIAN',
     functions: [
       {
         name: 'Factura electrónica de venta',
-        description: 'Generación del archivo XML UBL 2.1, cálculo de CUFE, código QR y validación previa de la DIAN.',
-        status: 'Pendiente',
+        description: 'Bandeja UBL 2.1, gestión de CUFE, código QR, corrección de rechazos y validación previa (transmisión real pendiente de integrador).',
+        status: 'Disponible',
       },
       {
         name: 'Documento soporte de nómina electrónica',
-        description: 'Emisión mensual de devengados y deducciones laborales con transmisión del CUNE correspondiente.',
-        status: 'Pendiente',
+        description: 'Emisión por lote desplegable con soporte XML/CUNE individual por trabajador.',
+        status: 'Disponible',
       },
       {
         name: 'Documento soporte para adquisiciones a no obligados a facturar',
         description: 'Formalización fiscal de pagos a proveedores informales de insumos y servicios de transporte.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Notas crédito, débito y notas de ajuste',
@@ -549,63 +559,63 @@ export const MODULES: ModuleItem[] = [
       'Administración del personal de fábrica, contratos laborales, horas extras de planta y liquidaciones de ley.',
     area: 'Finanzas y legal',
     icon: Users,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Trabajadores, contratos y planillas de nómina',
     functions: [
       {
         name: 'Trabajadores',
-        description: 'Ficha personal de operarios de vaciado, paileros, empacadores y personal administrativo.',
-        status: 'Pendiente',
+        description: 'Ficha personal de operarios de vaciado, paileros, empacadores y personal administrativo con CRUD completo.',
+        status: 'Disponible',
       },
       {
         name: 'Contratos',
         description: 'Manejo de contratos a término fijo, indefinido y de aprendizaje con sus respectivos salarios.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Devengados',
         description: 'Cálculo de sueldo básico, auxilio de transporte legal y bonificaciones no salariales.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Deducciones',
         description: 'Descuentos de ley por salud (4%), pensión (4%), libranzas y préstamos a trabajadores.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Horas extras',
-        description: 'Reporte y liquidación de jornadas extras diurnas, nocturnas y trabajo dominical en planta.',
-        status: 'Pendiente',
+        description: 'Liquidación bajo normativa 2026 (divisor 210 h, recargo dominical 90% y nocturno desde 7:00 p. m.).',
+        status: 'Disponible',
       },
       {
         name: 'Recargos',
-        description: 'Cálculo de recargos nocturnos ordinarios para turnos de fundición y empaque.',
-        status: 'Pendiente',
+        description: 'Cálculo parametrizable de recargos nocturnos ordinarios y dominicales/festivos.',
+        status: 'Disponible',
       },
       {
         name: 'Comisiones',
         description: 'Liquidación de incentivos por cumplimiento de metas de ventas mayoristas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Prestaciones',
         description: 'Provisiones contables periódicas de cesantías, intereses, prima de servicios y vacaciones.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Vacaciones',
-        description: 'Control de días causados, disfrutados y saldos pendientes por colaborador.',
-        status: 'Pendiente',
+        description: 'Control de novedades de vacaciones disfrutadas y provisión mensual.',
+        status: 'Disponible',
       },
       {
         name: 'Cesantías',
-        description: 'Consignación anual a fondos de cesantías e intereses pagados en enero.',
-        status: 'Pendiente',
+        description: 'Provisión mensual (8,33%) e intereses sobre cesantías (1%) parametrizables.',
+        status: 'Disponible',
       },
       {
         name: 'Prima',
-        description: 'Liquidación y pago de prima semestral en junio y diciembre.',
-        status: 'Pendiente',
+        description: 'Provisión y cálculo de prima de servicios (8,33%) con auxilio de transporte.',
+        status: 'Disponible',
       },
       {
         name: 'Liquidaciones',
@@ -620,7 +630,7 @@ export const MODULES: ModuleItem[] = [
       {
         name: 'Nómina electrónica',
         description: 'Preparación de registros individuales para transmisión mensual certificada ante la DIAN.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Integración contable y de costos de nómina',
@@ -636,28 +646,28 @@ export const MODULES: ModuleItem[] = [
       'Control de socios accionistas de la SAS, composición del capital, actas de asamblea y reformas de estatutos.',
     area: 'Finanzas y legal',
     icon: Scale,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Libro de accionistas y actas de asamblea',
     functions: [
       {
         name: 'Accionistas',
-        description: 'Padrón oficial de socios con cédula/NIT, domicilio y porcentaje de propiedad de la SAS.',
-        status: 'Pendiente',
+        description: 'Padrón oficial de socios con cédula/NIT, porcentaje de propiedad y ciclo CRUD condicional.',
+        status: 'Disponible',
       },
       {
         name: 'Participaciones y capital',
-        description: 'Número de acciones ordinarias suscritas, pagadas y valor nominal unitario en COP.',
-        status: 'Pendiente',
+        description: 'Número de acciones ordinarias suscritas, pagadas y valor nominal unitario parametrizable en COP.',
+        status: 'Disponible',
       },
       {
         name: 'Movimientos accionarios',
-        description: 'Registro cronológico de compraventas, cesiones y emisión de títulos de capital.',
-        status: 'Pendiente',
+        description: 'Registro cronológico de emisiones, suscripciones y cesiones con imputación PUC 3105.',
+        status: 'Disponible',
       },
       {
         name: 'Actas y consecutivo',
-        description: 'Libro foliado de actas de asamblea general ordinaria y reuniones de junta.',
-        status: 'Pendiente',
+        description: 'Libro foliado de actas de asamblea general ordinaria y extraordinaria con estado CCHG.',
+        status: 'Disponible',
       },
       {
         name: 'Reuniones',
@@ -666,8 +676,8 @@ export const MODULES: ModuleItem[] = [
       },
       {
         name: 'Decisiones',
-        description: 'Constancia formal de aprobaciones de estados financieros y distribución de utilidades.',
-        status: 'Pendiente',
+        description: 'Constancia formal de aprobaciones de estados financieros y decisiones de asamblea.',
+        status: 'Disponible',
       },
       {
         name: 'Reformas estatutarias',
@@ -676,8 +686,8 @@ export const MODULES: ModuleItem[] = [
       },
       {
         name: 'Certificaciones',
-        description: 'Emisión de certificados de composición accionaria para entidades bancarias y notariales.',
-        status: 'Pendiente',
+        description: 'Emisión imprimible de certificados de composición accionaria para entidades bancarias y notariales.',
+        status: 'Disponible',
       },
       {
         name: 'Títulos de acciones numerados (PDF)',
@@ -686,7 +696,7 @@ export const MODULES: ModuleItem[] = [
       },
       {
         name: 'Archivos adjuntos y descarga de documentos',
-        description: 'Repositorio seguro de estatutos sociales, actas firmadas y certificados de Cámara de Comercio.',
+        description: 'Repositorio de estatutos sociales, actas firmadas y certificados de Cámara de Comercio.',
         status: 'Disponible',
       },
     ],
@@ -698,83 +708,83 @@ export const MODULES: ModuleItem[] = [
       'Catálogo de informes operativos y gerenciales de ventas, compras, kardex, costos y estados financieros.',
     area: 'Análisis',
     icon: BarChart3,
-    status: 'Próximamente',
+    status: 'Fase 3',
     entityName: 'Catálogo de informes operativos y gerenciales',
     functions: [
       {
         name: 'Ventas',
         description: 'Reporte consolidado y discriminado por cliente, producto, línea y zona comercial.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Compras',
         description: 'Resumen de compras por proveedor, insumo y cumplimiento de tiempos de entrega.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Inventarios',
         description: 'Existencias físicas y valorizadas en bodega con alertas de stock mínimo de seguridad.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Kardex',
         description: 'Movimiento histórico de entradas y salidas por artículo con saldos continuos.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Lotes',
         description: 'Informe de lotes activos, fechas de fabricación y trazabilidad de destino.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Producción',
         description: 'Seguimiento de órdenes ejecutadas, tiempos de fabricación y cumplimiento de metas.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Desperdicios',
         description: 'Estadística de mermas de parafina y material no recuperable por proceso térmico.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Costos',
         description: 'Variación entre el costo presupuestado y el costo real de fabricación por línea.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Cartera',
         description: 'Antigüedad de saldos de clientes por franjas (corriente, 30, 60 y más de 90 días).',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Cuentas por pagar',
         description: 'Proyección de pagos a proveedores de materia prima para control de flujo de caja.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Contables',
         description: 'Emisión de balances de comprobación y auxiliares para soporte tributario.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Nómina',
         description: 'Consolidado mensual de costos salariales, horas extras y aportes de seguridad social.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Documentos electrónicos',
         description: 'Estado de transmisiones emitidas, aceptadas y pendientes de aprobación en la DIAN.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Indicadores básicos',
-        description: 'Métricas clave de rotación de producto, margen bruto y días promedio de cobranza.',
-        status: 'Pendiente',
+        description: 'Métricas clave de rotación de producto, margen bruto y topes de Revisoría Fiscal.',
+        status: 'Disponible',
       },
       {
         name: 'Exportación a PDF o Excel',
         description: 'Formatos estandarizados descargables listos para auditorías contables y gerencia.',
-        status: 'Pendiente',
+        status: 'Disponible',
       },
       {
         name: 'Reprocesos y rendimientos',

@@ -6,12 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import type { InventoryItem } from '@/database/schemas'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/config'
 import type { KardexEntry } from './inventory-constants'
+import { RecordLifecycleActions } from '../shared/record-lifecycle-actions'
 
 interface KardexPepsTableProps {
   entries: KardexEntry[]
   items: InventoryItem[]
   searchQuery: string
   valuationMethod: 'PEPS' | 'Promedio Ponderado'
+  onReverseEntry?: (entry: KardexEntry, reason: string) => void
 }
 
 export function KardexPepsTable({
@@ -19,6 +21,7 @@ export function KardexPepsTable({
   items,
   searchQuery,
   valuationMethod,
+  onReverseEntry,
 }: KardexPepsTableProps) {
   const [selectedSku, setSelectedSku] = useState<string>('ALL')
 
@@ -151,12 +154,13 @@ export function KardexPepsTable({
               <th scope="col" className="px-3 py-2.5 text-right">Entrada (Cant. / Costo)</th>
               <th scope="col" className="px-3 py-2.5 text-right">Salida (Cant. / Costo)</th>
               <th scope="col" className="px-3 py-2.5 text-right">Saldo (Cant. / Valorizado)</th>
+              {onReverseEntry && <th scope="col" className="px-3 py-2.5 text-right">Acciones</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {filteredEntries.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                <td colSpan={onReverseEntry ? 9 : 8} className="px-4 py-8 text-center text-xs text-muted-foreground">
                   No se encontraron movimientos en el Kardex PEPS para el filtro actual.
                 </td>
               </tr>
@@ -225,6 +229,23 @@ export function KardexPepsTable({
                         Costo u: {formatCurrency(avgUnitSaldo)}
                       </div>
                     </td>
+                    {onReverseEntry && (
+                      <td className="px-3 py-2.5 text-right">
+                        {entry.concept.toLowerCase().includes('revers') || entry.documentNumber.startsWith('REV-') ? (
+                          <Badge variant="muted" className="text-[0.625rem]">Reversión</Badge>
+                        ) : (
+                          <RecordLifecycleActions
+                            recordLabel={`Movimiento ${entry.documentNumber}`}
+                            recordKind="transaction"
+                            hasHistory={true}
+                            historyDetail="asiento causado en Kardex; se genera movimiento y asiento inverso"
+                            voidLabel="Anular / Reversar"
+                            hide={{ delete: true, edit: true, toggle: true }}
+                            onVoid={(reason) => onReverseEntry(entry, reason)}
+                          />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 )
               })

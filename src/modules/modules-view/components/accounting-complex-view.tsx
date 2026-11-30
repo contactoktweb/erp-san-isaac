@@ -27,6 +27,9 @@ import { Input } from '@/components/ui/input'
 import type { AccountEntry } from '@/database/schemas'
 import { formatCurrency, formatDate } from '@/lib/config'
 import { FISCAL_PARAMETERS } from '@/lib/fiscal-parameters'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 import { INITIAL_VOUCHERS } from './accounting/accounting-data'
 import {
   getAccountTypeBadgeVariant,
@@ -37,7 +40,7 @@ import { CostStatementPanel } from './accounting/cost-statement-panel'
 import { ExogenaPanel } from './accounting/exogena-panel'
 import { FinancialStatementsNiif } from './accounting/financial-statements-niif'
 import { PucJournalModal } from './accounting/puc-journal-modal'
-import type { ExtendedAccountEntry, JournalVoucher } from './accounting/types'
+import { COST_CENTERS, type ExtendedAccountEntry, type JournalVoucher } from './accounting/types'
 
 interface Props {
   accounts: AccountEntry[]
@@ -46,11 +49,14 @@ interface Props {
 type AccountingTab = 'puc' | 'costStatement' | 'bankReconciliation' | 'exogena'
 
 export function AccountingComplexView({ accounts }: Props) {
+  useSystemParameters()
   const [activeTab, setActiveTab] = useState<AccountingTab>('puc')
-  const [localAccounts, setLocalAccounts] = useState<ExtendedAccountEntry[]>(
-    () => accounts as ExtendedAccountEntry[]
+  const [localAccounts, setLocalAccounts] = useState<Array<ExtendedAccountEntry & { isActive?: boolean }>>(
+    () => accounts.map((acc) => ({ ...(acc as ExtendedAccountEntry), isActive: true }))
   )
+  const [editingAccount, setEditingAccount] = useState<(ExtendedAccountEntry & { isActive?: boolean }) | null>(null)
   const [vouchers, setVouchers] = useState<JournalVoucher[]>(INITIAL_VOUCHERS)
+  const [voidedVouchers, setVoidedVouchers] = useState<Record<string, string>>({})
   const [isFiscalPeriodClosed, setIsFiscalPeriodClosed] = useState<boolean>(false)
   const [showNiifStatements, setShowNiifStatements] = useState<boolean>(false)
   const [isJournalModalOpen, setIsJournalModalOpen] = useState<boolean>(false)
@@ -190,6 +196,37 @@ export function AccountingComplexView({ accounts }: Props) {
     toast.success(
       `Comprobante ${voucher.voucherNumber} contabilizado por ${formatCurrency(voucher.totalDebitCOP)}.`
     )
+  }
+
+  const handleReverseVoucher = (voucher: JournalVoucher, reason: string) => {
+    if (isFiscalPeriodClosed) {
+      toast.error('El periodo contable está bloqueado. Abra el periodo para registrar un contra-asiento.')
+      return
+    }
+    if (voidedVouchers[voucher.id]) {
+      toast.info(`El comprobante ${voucher.voucherNumber} ya fue reversado.`)
+      return
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10)
+    const reversalVoucher: JournalVoucher = {
+      id: `vch-rev-${Date.now()}`,
+      voucherNumber: `REV-${voucher.voucherNumber}`,
+      date: todayIso,
+      type: 'Nota de Contabilidad',
+      description: `Reverso / Anulación de ${voucher.voucherNumber} — Motivo: ${reason}`,
+      totalDebitCOP: voucher.totalCreditCOP,
+      totalCreditCOP: voucher.totalDebitCOP,
+      lines: voucher.lines.map((line, idx) => ({
+        ...line,
+        id: `rev-line-${Date.now()}-${idx}`,
+        debitCOP: line.creditCOP,
+        creditCOP: line.debitCOP,
+      })),
+    }
+
+    setVoidedVouchers((prev) => ({ ...prev, [voucher.id]: reason }))
+    handleSaveVoucher(reversalVoucher)
   }
 
   return (
@@ -370,51 +407,89 @@ export function AccountingComplexView({ accounts }: Props) {
                       <th scope="col" className="px-3 py-2.5 text-right">Débito ($)</th>
                       <th scope="col" className="px-3 py-2.5 text-right">Crédito ($)</th>
                       <th scope="col" className="px-3 py-2.5 text-right">Saldo Neto ($)</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
                     {filteredAccounts.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-8 text-center text-xs text-muted-foreground">
+                        <td colSpan={8} className="px-3 py-8 text-center text-xs text-muted-foreground">
                           No hay cuentas PUC que coincidan con el rango de fechas y búsqueda seleccionados.
                         </td>
                       </tr>
                     ) : (
-                      filteredAccounts.map((acc) => (
-                        <tr key={acc.id} className="hover:bg-muted/30">
-                          <td className="px-3 py-2.5 font-mono font-bold text-foreground">
-                            {acc.code}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="font-medium text-foreground">{acc.name}</div>
-                            {acc.thirdParty && (
-                              <div className="text-[0.6875rem] text-muted-foreground">
-                                Tercero: {acc.thirdParty}
+                      filteredAccounts.map((acc) => {
+                        const isAccountActive = acc.isActive !== false
+                        const hasMovements = acc.debitCOP > 0 || acc.creditCOP > 0
+                        return (
+                          <tr
+                            key={acc.id}
+                            className={`hover:bg-muted/30 ${!isAccountActive ? 'opacity-60' : ''}`}
+                          >
+                            <td className="px-3 py-2.5 font-mono font-bold text-foreground">
+                              {acc.code}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                                <span>{acc.name}</span>
+                                {!isAccountActive && (
+                                  <Badge variant="outline" className="text-[10px]">
+                                    Inactiva
+                                  </Badge>
+                                )}
                               </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <Badge
-                              variant={getAccountTypeBadgeVariant(acc.accountType)}
-                              className="text-[0.6875rem]"
-                            >
-                              {acc.accountType}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[0.6875rem] text-muted-foreground">
-                            {acc.costCenter}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
-                            {formatCurrency(acc.debitCOP)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
-                            {formatCurrency(acc.creditCOP)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-foreground">
-                            {formatCurrency(acc.currentBalanceCOP)}
-                          </td>
-                        </tr>
-                      ))
+                              {acc.thirdParty && (
+                                <div className="text-[0.6875rem] text-muted-foreground">
+                                  Tercero: {acc.thirdParty}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <Badge
+                                variant={getAccountTypeBadgeVariant(acc.accountType)}
+                                className="text-[0.6875rem]"
+                              >
+                                {acc.accountType}
+                              </Badge>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-[0.6875rem] text-muted-foreground">
+                              {acc.costCenter}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
+                              {formatCurrency(acc.debitCOP)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
+                              {formatCurrency(acc.creditCOP)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono font-bold text-foreground">
+                              {formatCurrency(acc.currentBalanceCOP)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <RecordLifecycleActions
+                                recordLabel={`Cuenta ${acc.code} ${acc.name}`}
+                                recordKind="master"
+                                hasHistory={hasMovements}
+                                historyDetail="Registra saldos o movimientos en el libro mayor"
+                                isActive={isAccountActive}
+                                hide={{ void: true }}
+                                onEdit={() => setEditingAccount(acc)}
+                                onToggleActive={() =>
+                                  setLocalAccounts((prev) =>
+                                    prev.map((item) =>
+                                      item.id === acc.id
+                                        ? { ...item, isActive: item.isActive === false }
+                                        : item
+                                    )
+                                  )
+                                }
+                                onDelete={() =>
+                                  setLocalAccounts((prev) => prev.filter((item) => item.id !== acc.id))
+                                }
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })
                     )}
                   </tbody>
                 </table>
@@ -437,44 +512,78 @@ export function AccountingComplexView({ accounts }: Props) {
                         <th scope="col" className="px-3 py-2">Concepto y Líneas</th>
                         <th scope="col" className="px-3 py-2 text-right">Débitos ($)</th>
                         <th scope="col" className="px-3 py-2 text-right">Créditos ($)</th>
+                        <th scope="col" className="px-3 py-2 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/60">
                       {filteredVouchers.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-3 py-6 text-center text-xs text-muted-foreground">
+                          <td colSpan={7} className="px-3 py-6 text-center text-xs text-muted-foreground">
                             Sin comprobantes en el rango o búsqueda seleccionada.
                           </td>
                         </tr>
                       ) : (
-                        filteredVouchers.map((voucher) => (
-                          <tr key={voucher.id} className="hover:bg-muted/30">
-                            <td className="px-3 py-2.5 font-mono font-bold text-primary whitespace-nowrap">
-                              {voucher.voucherNumber}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono text-muted-foreground whitespace-nowrap">
-                              {formatDate(`${voucher.date}T12:00:00.000Z`)}
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <Badge variant="outline" className="text-[0.6875rem]">
-                                {voucher.type}
-                              </Badge>
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <div className="font-medium text-foreground">{voucher.description}</div>
-                              <div className="text-[0.6875rem] text-muted-foreground">
-                                {voucher.lines.length} líneas ·{' '}
-                                {voucher.lines.map((l) => l.accountCode).join(' / ')}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono font-medium">
-                              {formatCurrency(voucher.totalDebitCOP)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono font-medium">
-                              {formatCurrency(voucher.totalCreditCOP)}
-                            </td>
-                          </tr>
-                        ))
+                        filteredVouchers.map((voucher) => {
+                          const voidReason = voidedVouchers[voucher.id]
+                          const isReversal = voucher.voucherNumber.startsWith('REV-')
+                          return (
+                            <tr
+                              key={voucher.id}
+                              className={`hover:bg-muted/30 ${voidReason ? 'opacity-65' : ''}`}
+                            >
+                              <td className="px-3 py-2.5 font-mono font-bold text-primary whitespace-nowrap">
+                                <div>{voucher.voucherNumber}</div>
+                                {voidReason && (
+                                  <Badge variant="danger" className="mt-1 text-[10px]">
+                                    Reversado
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono text-muted-foreground whitespace-nowrap">
+                                {formatDate(`${voucher.date}T12:00:00.000Z`)}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <Badge variant="outline" className="text-[0.6875rem]">
+                                  {voucher.type}
+                                </Badge>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <div className="font-medium text-foreground">{voucher.description}</div>
+                                <div className="text-[0.6875rem] text-muted-foreground">
+                                  {voucher.lines.length} líneas ·{' '}
+                                  {voucher.lines.map((l) => l.accountCode).join(' / ')}
+                                </div>
+                                {voidReason && (
+                                  <div className="text-[0.6875rem] text-rose-600 dark:text-rose-400">
+                                    Motivo reverso: {voidReason}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono font-medium">
+                                {formatCurrency(voucher.totalDebitCOP)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono font-medium">
+                                {formatCurrency(voucher.totalCreditCOP)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right">
+                                <RecordLifecycleActions
+                                  recordLabel={`Comprobante ${voucher.voucherNumber}`}
+                                  recordKind="transaction"
+                                  hasHistory={true}
+                                  historyDetail="Comprobante contabilizado en el Libro Diario (Partida Doble)"
+                                  voidLabel="Reversar"
+                                  hide={{
+                                    edit: true,
+                                    toggle: true,
+                                    void: Boolean(voidReason) || isReversal,
+                                  }}
+                                  onVoid={(reason) => handleReverseVoucher(voucher, reason)}
+                                  onDelete={() => {}}
+                                />
+                              </td>
+                            </tr>
+                          )
+                        })
                       )}
                     </tbody>
                   </table>
@@ -503,6 +612,49 @@ export function AccountingComplexView({ accounts }: Props) {
           isFiscalPeriodClosed={isFiscalPeriodClosed}
           onClose={() => setIsJournalModalOpen(false)}
           onSave={handleSaveVoucher}
+        />
+      )}
+
+      {/* MODAL: EDITAR CUENTA PUC */}
+      {editingAccount && (
+        <RecordEditModal
+          title={`Editar Cuenta PUC ${editingAccount.code}`}
+          fields={[
+            { name: 'code', label: 'Código PUC', readOnly: true },
+            { name: 'name', label: 'Nombre de la cuenta', required: true },
+            {
+              name: 'costCenter',
+              label: 'Centro de costos',
+              type: 'select',
+              options: COST_CENTERS,
+              required: true,
+            },
+            { name: 'thirdParty', label: 'Tercero asociado (opcional)' },
+          ]}
+          initialValues={{
+            code: editingAccount.code,
+            name: editingAccount.name,
+            costCenter: editingAccount.costCenter,
+            thirdParty: editingAccount.thirdParty ?? '',
+          }}
+          onClose={() => setEditingAccount(null)}
+          onSave={(values) => {
+            setLocalAccounts((prev) =>
+              prev.map((item) =>
+                item.id === editingAccount.id
+                  ? {
+                      ...item,
+                      name: values.name.trim(),
+                      costCenter: values.costCenter,
+                      thirdParty: values.thirdParty.trim() || undefined,
+                      lastUpdated: new Date().toISOString(),
+                    }
+                  : item
+              )
+            )
+            toast.success(`Cuenta PUC ${editingAccount.code} actualizada correctamente.`)
+            setEditingAccount(null)
+          }}
         />
       )}
     </div>

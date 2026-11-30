@@ -42,12 +42,12 @@ export function ModuleFunctions({ functions }: { functions: ModuleFunction[] }) 
                 {isAvailable ? (
                   <>
                     <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
-                    <span className="font-medium text-emerald-700">Operativo en Fase 2</span>
+                    <span className="font-medium text-emerald-700">Operativo · Fase 3 (Vista)</span>
                   </>
                 ) : (
                   <>
                     <Clock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span>En construcción · Fase 3</span>
+                    <span>Pendiente de integración</span>
                   </>
                 )}
               </div>

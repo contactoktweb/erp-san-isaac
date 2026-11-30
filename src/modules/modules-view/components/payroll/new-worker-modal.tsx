@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { PayrollWorker } from '@/database/schemas'
 import { formatCurrency } from '@/lib/config'
-import { ART_114_1_SMMLV_LIMIT, FISCAL_PARAMETERS } from '@/lib/fiscal-parameters'
+import { FISCAL_PARAMETERS, getArt114SmmlvLimit } from '@/lib/fiscal-parameters'
 import {
   ARL_RISK_OPTIONS,
   COST_CENTER_ACCOUNTS,
@@ -346,7 +346,7 @@ export function NewWorkerModal({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">
-                Validación Art. 114-1 E.T. (&lt; {ART_114_1_SMMLV_LIMIT} SMMLV ={' '}
+                Validación Art. 114-1 E.T. (&lt; {getArt114SmmlvLimit()} SMMLV ={' '}
                 {formatCurrency(art114ThresholdCOP)}):
               </span>
               <span
@@ -354,7 +354,7 @@ export function NewWorkerModal({
                   isExempt114 ? 'font-semibold text-emerald-600' : 'font-semibold text-amber-600'
                 }
               >
-                {isExempt114 ? 'Exonerado (Salud/SENA/ICBF)' : 'No exento (aporta 13.5%)'}
+                {isExempt114 ? 'Exonerado (Salud/SENA/ICBF)' : `No exento (aporta ${(PAYROLL_RATES.EMPLOYER_EXEMPT_SAVING * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}%)`}
               </span>
             </div>
           </div>

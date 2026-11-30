@@ -33,7 +33,7 @@ import {
   CONSUMIDOR_FINAL_NIT,
   FEDV_RESOLUTION,
   formatClientDocument,
-  IVA_DIVISOR,
+  getIvaDivisor,
   POS_RESOLUTION,
   type ClientDirectoryEntry,
 } from './sales/sales-constants'
@@ -140,7 +140,7 @@ export function PosComplexView() {
 
   // Cálculos de carrito y pago mixto real
   const cartTotal = cartItems.reduce((acc, it) => acc + it.quantity * it.unitPrice, 0)
-  const subtotalWithoutIva = Math.round(cartTotal / IVA_DIVISOR)
+  const subtotalWithoutIva = Math.round(cartTotal / getIvaDivisor())
   const ivaAmount = cartTotal - subtotalWithoutIva
 
   const digitalPaid =

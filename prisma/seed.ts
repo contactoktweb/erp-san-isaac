@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import rawInventory from '../src/database/mocks/inventory.json'
+import rawProduction from '../src/database/mocks/production.json'
 
 // Cargar variables de entorno si el script se ejecuta directamente con tsx
 try {
@@ -52,7 +54,13 @@ const PERMISSIONS = [
   { code: 'packing.print_labels', name: 'Imprimir rótulos y Packing List', module: 'Producción', description: 'Generar PDF de caja X de N y lista de despacho' },
   // Módulo Inventarios
   { code: 'inventory.read', name: 'Consultar existencias', module: 'Inventarios', description: 'Ver stock de parafinas, velones y cirios' },
+  { code: 'inventory.manage', name: 'Administrar catálogo y presentaciones', module: 'Inventarios', description: 'Crear productos, presentaciones comerciales y parámetros de stock mínimo' },
+  { code: 'inventory.movements', name: 'Registrar movimientos y ajustes', module: 'Inventarios', description: 'Ejecutar entradas, salidas PEPS, traslados y ajustes con concepto contable' },
   { code: 'inventory.kardex', name: 'Kardex valorizado PEPS', module: 'Inventarios', description: 'Consultar movimientos y valoración contable' },
+  // Módulo Producción (Fase 3)
+  { code: 'production.read', name: 'Consultar órdenes de producción', module: 'Producción', description: 'Visualizar tablero de órdenes de fabricación, costos y avance operativo' },
+  { code: 'production.manage', name: 'Gestionar órdenes de fabricación', module: 'Producción', description: 'Programar, iniciar y finalizar lotes de fabricación' },
+  { code: 'production.formulas', name: 'Administrar recetas versionadas', module: 'Producción', description: 'Crear y actualizar fichas maestras con versionado inmutable, MOD y CIF' },
 ]
 
 // Mapeo de Permisos por Rol
@@ -64,6 +72,7 @@ const ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
     'orders.reprogram',
     'orders.invoice',
     'inventory.read',
+    'production.read',
     'packing.read',
   ],
   JEFE_PLANTA: [
@@ -73,7 +82,12 @@ const ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
     'packing.correct_box',
     'packing.print_labels',
     'inventory.read',
+    'inventory.manage',
+    'inventory.movements',
     'inventory.kardex',
+    'production.read',
+    'production.manage',
+    'production.formulas',
   ],
   ALISTAMIENTO: [
     'orders.read',
@@ -218,20 +232,270 @@ async function main() {
   }
   console.log(`Colaboradores de planta y ventas asegurados (${PLANT_USERS.length} usuarios).`)
 
-  // 7. Registro de Auditoría Inicial
+  // 7. Sembrado Fase 3: Bodegas, Catálogo Maestro, Lotes PEPS, Recetas y Órdenes de Producción
+  console.log('Iniciando seed Fase 3 (Inventarios PEPS y Producción)...')
+
+  const WAREHOUSES = [
+    {
+      code: 'BOD-MP-01',
+      name: 'Bodega 1 - Materias Primas',
+      type: 'MATERIAS_PRIMAS' as const,
+      branch: 'Planta Principal Guaduas',
+      pucAccount: '140501 - Inventario Materias Primas',
+    },
+    {
+      code: 'BOD-INS-02',
+      name: 'Bodega 2 - Insumos Menores y Químicos',
+      type: 'INSUMOS' as const,
+      branch: 'Planta Principal Guaduas',
+      pucAccount: '140501 - Inventario Insumos',
+    },
+    {
+      code: 'BOD-PP-1410',
+      name: 'Área de Pailas y Fundición (Planta)',
+      type: 'PRODUCTO_EN_PROCESO' as const,
+      branch: 'Planta Principal Guaduas',
+      pucAccount: '141001 - Productos en proceso',
+    },
+    {
+      code: 'BOD-PT-1430',
+      name: 'Bodega 3 - Despachos',
+      type: 'PRODUCTO_TERMINADO' as const,
+      branch: 'Planta Principal Guaduas',
+      pucAccount: '143005 - Inventario Producto Terminado',
+    },
+  ]
+
+  const savedWarehouses: Record<string, string> = {}
+  for (const wh of WAREHOUSES) {
+    const whRecord = await prisma.warehouse.upsert({
+      where: { code: wh.code },
+      update: { name: wh.name, type: wh.type, branch: wh.branch, pucAccount: wh.pucAccount },
+      create: wh,
+    })
+    savedWarehouses[wh.code] = whRecord.id
+  }
+  console.log(`Bodegas operativas aseguradas: ${WAREHOUSES.length}`)
+
+  // Mapear y sembrar los 15 productos, presentaciones y lotes desde inventory.json
+  const savedProductsBySku: Record<string, string> = {}
+  for (const item of rawInventory) {
+    const catMap: Record<string, 'MATERIA_PRIMA' | 'INSUMO' | 'PRODUCTO_EN_PROCESO' | 'PRODUCTO_TERMINADO'> = {
+      'Materia prima': 'MATERIA_PRIMA',
+      Insumo: 'INSUMO',
+      'Producto en proceso': 'PRODUCTO_EN_PROCESO',
+      'Producto terminado': 'PRODUCTO_TERMINADO',
+    }
+    const category = catMap[item.category] || 'PRODUCTO_TERMINADO'
+
+    const product = await prisma.product.upsert({
+      where: { sku: item.sku },
+      update: {
+        name: item.name,
+        category,
+        baseUnit: item.baseUnit,
+        minimumStock: item.minimumStock,
+        pucAccount: item.pucAccount,
+        isWebVisible: category === 'PRODUCTO_TERMINADO',
+      },
+      create: {
+        sku: item.sku,
+        name: item.name,
+        category,
+        baseUnit: item.baseUnit,
+        minimumStock: item.minimumStock,
+        pucAccount: item.pucAccount,
+        isWebVisible: category === 'PRODUCTO_TERMINADO',
+      },
+    })
+    savedProductsBySku[item.sku] = product.id
+
+    await prisma.productPresentation.upsert({
+      where: {
+        productId_name: {
+          productId: product.id,
+          name: item.commercialPresentation,
+        },
+      },
+      update: { unitsPerPresentation: item.baseUnitEquivalent, isDefault: true },
+      create: {
+        productId: product.id,
+        name: item.commercialPresentation,
+        unitsPerPresentation: item.baseUnitEquivalent,
+        isDefault: true,
+      },
+    })
+
+    const whCode =
+      category === 'MATERIA_PRIMA'
+        ? 'BOD-MP-01'
+        : category === 'INSUMO'
+        ? 'BOD-INS-02'
+        : category === 'PRODUCTO_EN_PROCESO'
+        ? 'BOD-PP-1410'
+        : 'BOD-PT-1430'
+
+    await prisma.inventoryLot.upsert({
+      where: { lotCode: item.batchNumber },
+      update: {
+        availableQuantity: item.currentStock,
+        unitCostCOP: item.unitCostCOP,
+      },
+      create: {
+        lotCode: item.batchNumber,
+        productId: product.id,
+        warehouseId: savedWarehouses[whCode],
+        productionDate: new Date(item.productionDate),
+        initialQuantity: item.currentStock,
+        availableQuantity: item.currentStock,
+        unitCostCOP: item.unitCostCOP,
+        origin: category === 'PRODUCTO_TERMINADO' ? 'PRODUCCION' : 'COMPRA',
+      },
+    })
+  }
+  console.log(`Catálogo de productos y lotes PEPS asegurados: ${rawInventory.length} referencias.`)
+
+  // Sembrar Recetas Versionadas y las 8 Órdenes de Producción desde production.json
+  for (const ord of rawProduction) {
+    let productId = Object.entries(savedProductsBySku).find(([sku]) =>
+      ord.productName.toLowerCase().includes(sku.split('-')[1]?.toLowerCase() || '')
+    )?.[1]
+
+    if (!productId) {
+      // Crear producto terminado si no estaba en los 15 lotes iniciales
+      const fallbackSku = `PT-${ord.formulaCode.replace('FORM-', '')}`
+      const prod = await prisma.product.upsert({
+        where: { sku: fallbackSku },
+        update: { name: ord.productName },
+        create: {
+          sku: fallbackSku,
+          name: ord.productName,
+          category: 'PRODUCTO_TERMINADO',
+          baseUnit: 'unidad',
+          minimumStock: 100,
+          pucAccount: '143005 - Inventario Producto Terminado',
+          isWebVisible: true,
+        },
+      })
+      productId = prod.id
+      savedProductsBySku[fallbackSku] = prod.id
+    }
+
+    const formula = await prisma.formula.upsert({
+      where: { code: ord.formulaCode },
+      update: { name: `Ficha Técnica - ${ord.productName}` },
+      create: {
+        code: ord.formulaCode,
+        name: `Ficha Técnica - ${ord.productName}`,
+        productId,
+      },
+    })
+
+    const formulaVersion = await prisma.formulaVersion.upsert({
+      where: {
+        formulaId_version: {
+          formulaId: formula.id,
+          version: 1,
+        },
+      },
+      update: {
+        modCostPerUnit: ord.modCostCOP || 650,
+        cifCostPerUnit: ord.cifCostCOP || 460,
+        isActive: true,
+      },
+      create: {
+        formulaId: formula.id,
+        version: 1,
+        isActive: true,
+        modCostPerUnit: ord.modCostCOP || 650,
+        cifCostPerUnit: ord.cifCostCOP || 460,
+        notes: 'Versión oficial aprobada en Planta Principal Guaduas',
+      },
+    })
+
+    if (Array.isArray(ord.formula)) {
+      for (const ing of ord.formula) {
+        const ingRecord = ing as {
+          sku: string
+          quantityKg?: number
+          quantityMt?: number
+          quantityUd?: number
+          wastePercent?: number
+        }
+        const ingProductId = savedProductsBySku[ingRecord.sku]
+        if (!ingProductId) continue
+        const qty = ingRecord.quantityKg || ingRecord.quantityMt || ingRecord.quantityUd || 0.1
+        await prisma.formulaIngredient.upsert({
+          where: {
+            formulaVersionId_productId: {
+              formulaVersionId: formulaVersion.id,
+              productId: ingProductId,
+            },
+          },
+          update: {
+            quantityPerUnit: qty,
+            wastePercent: ingRecord.wastePercent || 0,
+          },
+          create: {
+            formulaVersionId: formulaVersion.id,
+            productId: ingProductId,
+            quantityPerUnit: qty,
+            wastePercent: ingRecord.wastePercent || 0,
+          },
+        })
+      }
+    }
+
+    const statusMap: Record<string, 'PROGRAMADA' | 'EN_PROCESO' | 'TERMINADA' | 'SUSPENDIDA'> = {
+      Programada: 'PROGRAMADA',
+      'En proceso': 'EN_PROCESO',
+      Terminada: 'TERMINADA',
+      Suspendida: 'SUSPENDIDA',
+    }
+    const dbStatus = statusMap[ord.status] || 'PROGRAMADA'
+
+    await prisma.productionOrder.upsert({
+      where: { orderNumber: ord.orderNumber },
+      update: {
+        status: dbStatus,
+        producedQuantity: ord.producedQuantity,
+        wasteKg: ord.wasteKg,
+        estimatedCostCOP: ord.estimatedCostCOP,
+        realCostCOP: ord.realCostCOP ?? null,
+      },
+      create: {
+        orderNumber: ord.orderNumber,
+        formulaVersionId: formulaVersion.id,
+        productId,
+        plannedQuantity: ord.plannedQuantity,
+        producedQuantity: ord.producedQuantity,
+        wasteKg: ord.wasteKg,
+        targetLotCode: ord.targetBatch,
+        status: dbStatus,
+        startDate: new Date(ord.startDate),
+        finishDate: dbStatus === 'TERMINADA' ? new Date() : null,
+        estimatedCostCOP: ord.estimatedCostCOP,
+        realCostCOP: ord.realCostCOP ?? null,
+        createdById: adminUser.id,
+      },
+    })
+  }
+  console.log(`Fórmulas versionadas y órdenes de producción aseguradas: ${rawProduction.length} órdenes.`)
+
+  // 8. Registro de Auditoría Inicial
   await prisma.auditLog.create({
     data: {
       action: 'SYSTEM_INITIALIZATION',
       entity: 'System',
-      entityId: 'init-phase-2',
-      details: 'Sembrado inicial de 4 roles oficiales, matriz de permisos granulares RBAC y usuarios de planta.',
+      entityId: 'init-phase-3',
+      details: 'Sembrado completo Fase 2 y Fase 3: RBAC, bodegas Guaduas, catálogo de 15 productos, lotes PEPS, recetas v1 y 8 órdenes de producción.',
       userName: adminUser.name,
       userId: adminUser.id,
       ipAddress: '127.0.0.1 (Local)',
     },
   })
   console.log('Registro de auditoría inicial creado con éxito.')
-  console.log('Seed Fase 2 completado exitosamente.')
+  console.log('Seed Fases 2 y 3 completado exitosamente.')
 }
 
 main()

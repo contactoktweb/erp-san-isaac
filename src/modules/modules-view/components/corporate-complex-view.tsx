@@ -18,6 +18,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ShareholderRecord } from '@/database/schemas'
 import { formatCurrency, formatDate } from '@/lib/config'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 import { AssemblyMinutesTab, PrintableMinuteDocument } from './corporate/assembly-minutes-tab'
 import {
   CompositionCertificateModal,
@@ -43,8 +46,14 @@ interface CorporateComplexViewProps {
 }
 
 export function CorporateComplexView({ shareholders }: CorporateComplexViewProps) {
+  useSystemParameters()
   const [selectedTab, setSelectedTab] = useState<'book' | 'certificates' | 'minutes'>('book')
-  const [localShareholders, setLocalShareholders] = useState<ShareholderRecord[]>(shareholders)
+  const [localShareholders, setLocalShareholders] = useState<Array<ShareholderRecord & { isActive?: boolean }>>(() =>
+    shareholders.map((sh) => ({ ...sh, isActive: true }))
+  )
+  const [editingShareholder, setEditingShareholder] = useState<(ShareholderRecord & { isActive?: boolean }) | null>(
+    null
+  )
   const [shareMovements, setShareMovements] = useState<ShareMovementRecord[]>(() =>
     buildInitialShareMovements(shareholders)
   )
@@ -289,11 +298,22 @@ export function CorporateComplexView({ shareholders }: CorporateComplexViewProps
                   const pending = sh.pendingCapitalCOP ?? Math.max(0, subscribed - paid)
                   const isFullyPaid = sh.paymentStatus === '100% Pagado' || pending === 0
                   const isOverdue = sh.paymentStatus === 'Plazo Vencido'
+                  const isShareholderActive = sh.isActive !== false
 
                   return (
-                    <tr key={sh.id} className="hover:bg-muted/30 transition-colors">
+                    <tr
+                      key={sh.id}
+                      className={`hover:bg-muted/30 transition-colors ${!isShareholderActive ? 'opacity-60' : ''}`}
+                    >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-foreground">{sh.shareholderName}</div>
+                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                          <span>{sh.shareholderName}</span>
+                          {!isShareholderActive && (
+                            <Badge variant="outline" className="text-[10px]">
+                              Inactivo
+                            </Badge>
+                          )}
+                        </div>
                         <span className="text-[11px] text-muted-foreground font-mono">
                           {sh.documentNumberMasked} • {sh.shareType}
                         </span>
@@ -335,23 +355,44 @@ export function CorporateComplexView({ shareholders }: CorporateComplexViewProps
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {sh.shareCount > 0 ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs px-2"
-                            onClick={() => {
-                              setSelectedCertificateId(sh.id)
-                              setSelectedTab('certificates')
-                            }}
-                          >
-                            <Award className="h-3 w-3 mr-1" aria-hidden="true" />
-                            Ver Título
-                          </Button>
-                        ) : (
-                          <span className="text-[11px] text-muted-foreground">Sin saldo vigente</span>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {sh.shareCount > 0 ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-xs px-2"
+                              onClick={() => {
+                                setSelectedCertificateId(sh.id)
+                                setSelectedTab('certificates')
+                              }}
+                            >
+                              <Award className="h-3 w-3 mr-1" aria-hidden="true" />
+                              Ver Título
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground mr-1">Sin saldo</span>
+                          )}
+                          <RecordLifecycleActions
+                            recordLabel={sh.shareholderName}
+                            recordKind="master"
+                            hasHistory={sh.shareCount > 0}
+                            historyDetail={`Posee ${sh.shareCount} acciones suscritas y título nominativo vigente`}
+                            isActive={isShareholderActive}
+                            hide={{ void: true }}
+                            onEdit={() => setEditingShareholder(sh)}
+                            onToggleActive={() =>
+                              setLocalShareholders((prev) =>
+                                prev.map((item) =>
+                                  item.id === sh.id ? { ...item, isActive: item.isActive === false } : item
+                                )
+                              )
+                            }
+                            onDelete={() =>
+                              setLocalShareholders((prev) => prev.filter((item) => item.id !== sh.id))
+                            }
+                          />
+                        </div>
                       </td>
                     </tr>
                   )
@@ -503,6 +544,51 @@ export function CorporateComplexView({ shareholders }: CorporateComplexViewProps
       />
 
       <CorporatePrintPortal content={printContent} />
+
+      {editingShareholder && (
+        <RecordEditModal
+          title={`Editar Accionista — ${editingShareholder.shareholderName}`}
+          fields={[
+            { name: 'shareholderName', label: 'Nombre / Razón Social', required: true },
+            { name: 'documentNumberMasked', label: 'Documento / NIT', required: true },
+            {
+              name: 'shareType',
+              label: 'Clase de Acciones',
+              type: 'select',
+              options: ['Ordinarias', 'Privilegiadas', 'Sin derecho a voto'],
+              required: true,
+            },
+            {
+              name: 'shareCertificateNumber',
+              label: 'No. Título Nominativo',
+              readOnly: true,
+            },
+          ]}
+          initialValues={{
+            shareholderName: editingShareholder.shareholderName,
+            documentNumberMasked: editingShareholder.documentNumberMasked,
+            shareType: editingShareholder.shareType,
+            shareCertificateNumber: editingShareholder.shareCertificateNumber ?? 'Sin asignar',
+          }}
+          onClose={() => setEditingShareholder(null)}
+          onSave={(values) => {
+            setLocalShareholders((prev) =>
+              prev.map((item) =>
+                item.id === editingShareholder.id
+                  ? {
+                      ...item,
+                      shareholderName: values.shareholderName.trim(),
+                      documentNumberMasked: values.documentNumberMasked.trim(),
+                      shareType: values.shareType as ShareholderRecord['shareType'],
+                    }
+                  : item
+              )
+            )
+            toast.success(`Accionista ${values.shareholderName.trim()} actualizado correctamente.`)
+            setEditingShareholder(null)
+          }}
+        />
+      )}
     </div>
   )
 }

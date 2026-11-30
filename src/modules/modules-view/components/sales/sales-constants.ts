@@ -2,19 +2,28 @@ import type { OrderItem, PackingBox, SalesOrder, TrafficLightStatus } from '@/da
 import { formatNumber } from '@/lib/config'
 import { DIAN_RESOLUTIONS, type DianResolution } from '@/lib/dian-resolutions'
 
-export const PREVENTIVE_DELIVERY_DAYS = 3
-export const IVA_RATE = 0.19
-export const IVA_DIVISOR = 1.19
+import { getNumericParameter, getRateParameter, getTextParameter } from '@/lib/system-parameters'
+
+export const getPreventiveDeliveryDays = () => getNumericParameter('comercial.dias_alerta_pedidos')
+export const getIvaRate = () => getRateParameter('tributario.iva_general')
+export const getIvaDivisor = () => 1 + getIvaRate()
 export const CONSUMIDOR_FINAL_NIT = '222222222222'
 export const CONSUMIDOR_FINAL_NAME = 'Consumidor Final'
 export const MS_PER_DAY = 86_400_000
 
+/** Cuentas PUC de ventas resueltas desde Parámetros Generales (Comercial / PUC POS) */
 export const PUC_SALES_ACCOUNTS = {
-  CXC_CLIENTES: '130505',
+  get CXC_CLIENTES() {
+    return getTextParameter('comercial.puc_cxc_clientes')
+  },
   ANTICIPO_CLIENTES: '280505',
-  CAJA_GENERAL: '110505',
-  BANCOS_BANCOLOMBIA: '111005',
-} as const
+  get CAJA_GENERAL() {
+    return getTextParameter('comercial.puc_pos_efectivo')
+  },
+  get BANCOS_BANCOLOMBIA() {
+    return getTextParameter('comercial.puc_pos_tarjeta')
+  },
+}
 
 export const DIAN_DV_WEIGHTS = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71] as const
 const DIAN_DV_MODULO = 11
@@ -260,7 +269,7 @@ export function computeTrafficLight(
 ): TrafficLightStatus {
   if (overallProgressPercentage >= 100) return 'Empaque 100% completado'
   if (remainingDays <= 0) return 'Entrega hoy / Pedido vencido'
-  if (remainingDays <= PREVENTIVE_DELIVERY_DAYS) return 'Entrega próxima'
+  if (remainingDays <= getPreventiveDeliveryDays()) return 'Entrega próxima'
   return 'En plazo normal'
 }
 

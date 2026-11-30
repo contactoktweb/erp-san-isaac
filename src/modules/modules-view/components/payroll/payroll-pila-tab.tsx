@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/config'
-import { ART_114_1_SMMLV_LIMIT, FISCAL_PARAMETERS } from '@/lib/fiscal-parameters'
+import { FISCAL_PARAMETERS, getArt114SmmlvLimit } from '@/lib/fiscal-parameters'
 import {
   PAYROLL_RATES,
   buildPilaFlatFileContent,
@@ -228,7 +228,7 @@ export function PayrollPilaTab({
             <p className="text-muted-foreground mt-1">
               Como sociedad contribuyente declarante de Renta, Velas San Isaac SAS está exonerada de
               realizar aportes patronales al SENA (2%), ICBF (3%) y Salud Empleador (8.5%) por todos
-              los trabajadores que devenguen menos de {ART_114_1_SMMLV_LIMIT} SMMLV (
+              los trabajadores que devenguen menos de {getArt114SmmlvLimit()} SMMLV (
               {formatCurrency(summary.art114ThresholdCOP)} con SMMLV {FISCAL_PARAMETERS.fiscalYear}{' '}
               de {formatCurrency(FISCAL_PARAMETERS.smmlvCOP)}). Solo se realiza aporte a Caja de
               Compensación (4%), Pensión Empleador (12%) y ARL según clase de riesgo.

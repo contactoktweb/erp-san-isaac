@@ -12,7 +12,17 @@
     "status": "Terminada",
     "estimatedCostCOP": 9960000,
     "realCostCOP": 10150000,
-    "accountingStatus": "Terminada en Bodega (PUC 1430)"
+    "accountingStatus": "Terminada en Bodega (PUC 1430)",
+    "modCostCOP": 650,
+    "cifCostCOP": 460,
+    "rawMaterialCostCOP": 2840,
+    "totalUnitCostCOP": 3950,
+    "formula": [
+      { "material": "Parafina Semi-refinada 58/60", "sku": "MP-PAR-001", "quantityKg": 0.145, "wastePercent": 3.0, "unitCostCOP": 9800 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.018, "wastePercent": 2.0, "unitCostCOP": 10200 },
+      { "material": "Pabilo Trenzado Algodón #18", "sku": "INS-PAB-018", "quantityKg": 0.0, "quantityMt": 0.12, "wastePercent": 1.0, "unitCostCOP": 220 },
+      { "material": "Caja Cartón Microcorrugado", "sku": "INS-EMP-CAJA", "quantityKg": 0.0, "quantityUd": 0.042, "wastePercent": 0.5, "unitCostCOP": 1200 }
+    ]
   },
   {
     "id": "prod-002",
@@ -27,7 +37,18 @@
     "status": "Terminada",
     "estimatedCostCOP": 11100000,
     "realCostCOP": 11800000,
-    "accountingStatus": "Terminada en Bodega (PUC 1430)"
+    "accountingStatus": "Terminada en Bodega (PUC 1430)",
+    "modCostCOP": 2800,
+    "cifCostCOP": 1900,
+    "rawMaterialCostCOP": 68000,
+    "totalUnitCostCOP": 72700,
+    "formula": [
+      { "material": "Parafina Totalmente Refinada 60/62", "sku": "MP-PAR-002", "quantityKg": 4.2, "wastePercent": 4.0, "unitCostCOP": 12400 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.8, "wastePercent": 2.5, "unitCostCOP": 10200 },
+      { "material": "Cera de Soya Bajo Punto Fusión", "sku": "MP-SOY-001", "quantityKg": 0.6, "wastePercent": 2.0, "unitCostCOP": 16500 },
+      { "material": "Pabilo Trenzado Calibre 24", "sku": "MP-PAB-001", "quantityKg": 0.0, "quantityMt": 0.80, "wastePercent": 1.5, "unitCostCOP": 180 },
+      { "material": "Colorante Rojo Óxido", "sku": "INS-COL-001", "quantityKg": 0.012, "wastePercent": 0.5, "unitCostCOP": 85000 }
+    ]
   },
   {
     "id": "prod-003",
@@ -42,7 +63,16 @@
     "status": "En proceso",
     "estimatedCostCOP": 3400000,
     "realCostCOP": 3420000,
-    "accountingStatus": "En proceso (PUC 1410)"
+    "accountingStatus": "En proceso (PUC 1410)",
+    "modCostCOP": 280,
+    "cifCostCOP": 180,
+    "rawMaterialCostCOP": 390,
+    "totalUnitCostCOP": 850,
+    "formula": [
+      { "material": "Parafina Semi-refinada 58/60", "sku": "MP-PAR-001", "quantityKg": 0.038, "wastePercent": 3.5, "unitCostCOP": 9800 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.005, "wastePercent": 2.0, "unitCostCOP": 10200 },
+      { "material": "Pabilo Trenzado Algodón #18", "sku": "INS-PAB-018", "quantityKg": 0.0, "quantityMt": 0.08, "wastePercent": 1.0, "unitCostCOP": 220 }
+    ]
   },
   {
     "id": "prod-004",
@@ -57,7 +87,17 @@
     "status": "Terminada",
     "estimatedCostCOP": 5200000,
     "realCostCOP": 5200000,
-    "accountingStatus": "Terminada en Bodega (PUC 1430)"
+    "accountingStatus": "Terminada en Bodega (PUC 1430)",
+    "modCostCOP": 950,
+    "cifCostCOP": 650,
+    "rawMaterialCostCOP": 3600,
+    "totalUnitCostCOP": 5200,
+    "formula": [
+      { "material": "Parafina Semi-refinada 58/60", "sku": "MP-PAR-001", "quantityKg": 0.210, "wastePercent": 3.0, "unitCostCOP": 9800 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.040, "wastePercent": 2.0, "unitCostCOP": 10200 },
+      { "material": "Colorante Rojo Óxido", "sku": "INS-COL-001", "quantityKg": 0.003, "wastePercent": 0.5, "unitCostCOP": 85000 },
+      { "material": "Pabilo Trenzado Algodón #18", "sku": "INS-PAB-018", "quantityKg": 0.0, "quantityMt": 0.15, "wastePercent": 1.0, "unitCostCOP": 220 }
+    ]
   },
   {
     "id": "prod-005",
@@ -71,7 +111,16 @@
     "startDate": "2026-03-10T08:00:00.000Z",
     "status": "Programada",
     "estimatedCostCOP": 6800000,
-    "accountingStatus": "Programada"
+    "accountingStatus": "Programada",
+    "modCostCOP": 1200,
+    "cifCostCOP": 800,
+    "rawMaterialCostCOP": 6500,
+    "totalUnitCostCOP": 8500,
+    "formula": [
+      { "material": "Cera de Soya Bajo Punto Fusión", "sku": "MP-SOY-001", "quantityKg": 0.280, "wastePercent": 2.0, "unitCostCOP": 16500 },
+      { "material": "Esencia Aromática Sándalo y Canela", "sku": "INS-ARO-001", "quantityKg": 0.028, "wastePercent": 1.0, "unitCostCOP": 68000 },
+      { "material": "Pabilo Trenzado Algodón #18", "sku": "INS-PAB-018", "quantityKg": 0.0, "quantityMt": 0.10, "wastePercent": 1.0, "unitCostCOP": 220 }
+    ]
   },
   {
     "id": "prod-006",
@@ -85,7 +134,16 @@
     "startDate": "2026-03-12T07:30:00.000Z",
     "status": "Programada",
     "estimatedCostCOP": 7500000,
-    "accountingStatus": "Programada"
+    "accountingStatus": "Programada",
+    "modCostCOP": 1800,
+    "cifCostCOP": 1200,
+    "rawMaterialCostCOP": 8500,
+    "totalUnitCostCOP": 11500,
+    "formula": [
+      { "material": "Parafina Totalmente Refinada 60/62", "sku": "MP-PAR-002", "quantityKg": 0.520, "wastePercent": 4.0, "unitCostCOP": 12400 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.065, "wastePercent": 2.0, "unitCostCOP": 10200 },
+      { "material": "Pabilo Trenzado Calibre 24", "sku": "MP-PAB-001", "quantityKg": 0.0, "quantityMt": 0.35, "wastePercent": 1.5, "unitCostCOP": 180 }
+    ]
   },
   {
     "id": "prod-007",
@@ -100,7 +158,16 @@
     "status": "En proceso",
     "estimatedCostCOP": 4950000,
     "realCostCOP": 5100000,
-    "accountingStatus": "En proceso (PUC 1410)"
+    "accountingStatus": "En proceso (PUC 1410)",
+    "modCostCOP": 480,
+    "cifCostCOP": 320,
+    "rawMaterialCostCOP": 2500,
+    "totalUnitCostCOP": 3300,
+    "formula": [
+      { "material": "Parafina Semi-refinada 58/60", "sku": "MP-PAR-001", "quantityKg": 0.018, "wastePercent": 2.5, "unitCostCOP": 9800 },
+      { "material": "Pabilo Trenzado Algodón #18", "sku": "INS-PAB-018", "quantityKg": 0.0, "quantityMt": 0.04, "wastePercent": 0.5, "unitCostCOP": 220 },
+      { "material": "Caja Cartón Microcorrugado", "sku": "INS-EMP-CAJA", "quantityKg": 0.0, "quantityUd": 0.020, "wastePercent": 0.5, "unitCostCOP": 1200 }
+    ]
   },
   {
     "id": "prod-008",
@@ -114,6 +181,16 @@
     "startDate": "2026-03-15T08:00:00.000Z",
     "status": "Programada",
     "estimatedCostCOP": 8400000,
-    "accountingStatus": "Programada"
+    "accountingStatus": "Programada",
+    "modCostCOP": 2200,
+    "cifCostCOP": 1500,
+    "rawMaterialCostCOP": 24000,
+    "totalUnitCostCOP": 27700,
+    "formula": [
+      { "material": "Parafina Totalmente Refinada 60/62", "sku": "MP-PAR-002", "quantityKg": 1.420, "wastePercent": 4.5, "unitCostCOP": 12400 },
+      { "material": "Estearina Vegetal Triple Prensado", "sku": "MP-EST-001", "quantityKg": 0.180, "wastePercent": 2.0, "unitCostCOP": 10200 },
+      { "material": "Colorante Rojo Óxido", "sku": "INS-COL-001", "quantityKg": 0.008, "wastePercent": 0.5, "unitCostCOP": 85000 },
+      { "material": "Pabilo Trenzado Calibre 24", "sku": "MP-PAB-001", "quantityKg": 0.0, "quantityMt": 0.50, "wastePercent": 1.5, "unitCostCOP": 180 }
+    ]
   }
 ]

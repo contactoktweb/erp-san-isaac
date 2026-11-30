@@ -34,6 +34,8 @@ import {
   type RegisterMovementPayload,
 } from './inventory/inventory-modals'
 import { KardexPepsTable } from './inventory/kardex-peps-table'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 
 interface Props {
   items: InventoryItem[]
@@ -54,6 +56,80 @@ export function InventoryComplexView({ items }: Props) {
 
   const [isNewArticleModalOpen, setIsNewArticleModalOpen] = useState(false)
   const [isMovementModalOpen, setIsMovementModalOpen] = useState(false)
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null)
+  const [inactiveItemIds, setInactiveItemIds] = useState<Set<string>>(new Set())
+
+  function handleEditItem(values: Record<string, string>) {
+    if (!editingItem) return
+    setLocalItems((prev) =>
+      prev.map((it) =>
+        it.id === editingItem.id
+          ? {
+              ...it,
+              name: values.name.trim(),
+              minimumStock: Number(values.minimumStock),
+              commercialPresentation: values.commercialPresentation.trim(),
+              warehouseLocation: values.warehouseLocation.trim(),
+            }
+          : it,
+      ),
+    )
+    toast.success(`Artículo ${editingItem.sku} actualizado.`)
+    setEditingItem(null)
+  }
+
+  function handleToggleItem(item: InventoryItem) {
+    setInactiveItemIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(item.id)) next.delete(item.id)
+      else next.add(item.id)
+      return next
+    })
+  }
+
+  function handleDeleteItem(item: InventoryItem) {
+    setLocalItems((prev) => prev.filter((it) => it.id !== item.id))
+  }
+
+  function handleReverseKardexEntry(entry: KardexEntry, reason: string) {
+    const isOrigEntry = entry.entryQty !== null && entry.entryQty > 0
+    const qty = isOrigEntry ? (entry.entryQty ?? 0) : (entry.exitQty ?? 0)
+    const unitCost = isOrigEntry ? (entry.entryUnitCost ?? 0) : (entry.exitUnitCost ?? 0)
+    const totalCost = Math.round(qty * unitCost)
+
+    const targetItem = localItems.find((it) => it.sku === entry.sku)
+    const prevQty = targetItem?.currentStock ?? entry.balanceQty
+    const nextQty = isOrigEntry ? Math.max(0, prevQty - qty) : prevQty + qty
+    const prevCost = targetItem ? Math.round(targetItem.currentStock * targetItem.unitCostCOP) : entry.balanceTotalCost
+    const nextCost = isOrigEntry ? Math.max(0, prevCost - totalCost) : prevCost + totalCost
+
+    const reversal: KardexEntry = {
+      id: `kdx-rev-${Date.now()}`,
+      date: new Date().toISOString(),
+      documentNumber: `REV-${entry.documentNumber}`,
+      sku: entry.sku,
+      itemName: entry.itemName,
+      pucAccount: entry.pucAccount,
+      warehouseLocation: entry.warehouseLocation,
+      concept: `Reversión de ${entry.documentNumber} (${reason})`,
+      batchNumber: entry.batchNumber,
+      entryQty: isOrigEntry ? null : qty,
+      entryUnitCost: isOrigEntry ? null : unitCost,
+      entryTotalCost: isOrigEntry ? null : totalCost,
+      exitQty: isOrigEntry ? qty : null,
+      exitUnitCost: isOrigEntry ? unitCost : null,
+      exitTotalCost: isOrigEntry ? totalCost : null,
+      balanceQty: nextQty,
+      balanceTotalCost: nextCost,
+      notes: reason,
+    }
+    setKardexEntries((prev) => [...prev, reversal])
+    if (targetItem) {
+      setLocalItems((prev) => prev.map((it) => (it.id === targetItem.id ? { ...it, currentStock: nextQty } : it)))
+    }
+    const msg = `Movimiento ${entry.documentNumber} reversado con documento ${reversal.documentNumber}.`
+    setFeedbackMessage({ type: 'success', text: msg })
+  }
   const [feedbackMessage, setFeedbackMessage] = useState<{
     type: 'success' | 'error'
     text: string
@@ -454,12 +530,13 @@ export function InventoryComplexView({ items }: Props) {
                   <th scope="col" className="px-3 py-2.5">Lote / F. Prod</th>
                   <th scope="col" className="px-3 py-2.5">Ubicación Bodega</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Costo Unitario ($)</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                    <td colSpan={10} className="px-4 py-8 text-center text-xs text-muted-foreground">
                       No hay artículos que coincidan con la búsqueda actual.
                     </td>
                   </tr>
@@ -473,9 +550,14 @@ export function InventoryComplexView({ items }: Props) {
                     const isWarning = !isCritical && it.currentStock <= it.minimumStock * 1.25
 
                     return (
-                      <tr key={it.id} className="hover:bg-muted/30">
+                      <tr key={it.id} className={`hover:bg-muted/30 ${inactiveItemIds.has(it.id) ? 'opacity-60' : ''}`}>
                         <td className="px-3 py-2.5 font-semibold text-foreground">
-                          <div>{it.name}</div>
+                          <div>
+                            {it.name}
+                            {inactiveItemIds.has(it.id) && (
+                              <Badge variant="muted" className="ml-2 text-[0.625rem]">Inactivo</Badge>
+                            )}
+                          </div>
                           <div className="font-mono text-[0.6875rem] text-muted-foreground">
                             {it.sku}
                           </div>
@@ -536,6 +618,18 @@ export function InventoryComplexView({ items }: Props) {
                         <td className="px-3 py-2.5 text-right font-mono font-semibold text-foreground">
                           {formatCurrency(it.unitCostCOP)}
                         </td>
+                        <td className="px-3 py-2.5">
+                          <RecordLifecycleActions
+                            recordLabel={`${it.sku} · ${it.name}`}
+                            recordKind="master"
+                            isActive={!inactiveItemIds.has(it.id)}
+                            hasHistory={kardexEntries.some((e) => e.sku === it.sku)}
+                            historyDetail={`${kardexEntries.filter((e) => e.sku === it.sku).length} movimientos de Kardex`}
+                            onEdit={() => setEditingItem(it)}
+                            onToggleActive={() => handleToggleItem(it)}
+                            onDelete={() => handleDeleteItem(it)}
+                          />
+                        </td>
                       </tr>
                     )
                   })
@@ -553,10 +647,32 @@ export function InventoryComplexView({ items }: Props) {
           items={localItems}
           searchQuery={searchQuery}
           valuationMethod={selectedValuationMethod}
+          onReverseEntry={handleReverseKardexEntry}
         />
       )}
 
       {/* Modales */}
+      {editingItem && (
+        <RecordEditModal
+          title={`Editar artículo ${editingItem.sku}`}
+          initialValues={{
+            sku: editingItem.sku,
+            name: editingItem.name,
+            minimumStock: String(editingItem.minimumStock),
+            commercialPresentation: editingItem.commercialPresentation,
+            warehouseLocation: editingItem.warehouseLocation,
+          }}
+          fields={[
+            { name: 'sku', label: 'SKU', readOnly: true, hint: 'El SKU no se modifica una vez creado el artículo.' },
+            { name: 'name', label: 'Nombre del artículo', required: true },
+            { name: 'minimumStock', label: 'Stock mínimo (unidad base)', type: 'number', min: 0, step: 1, required: true },
+            { name: 'commercialPresentation', label: 'Presentación comercial', required: true },
+            { name: 'warehouseLocation', label: 'Ubicación de bodega', required: true },
+          ]}
+          onClose={() => setEditingItem(null)}
+          onSave={handleEditItem}
+        />
+      )}
       {isNewArticleModalOpen && (
         <NewArticleModal
           isOpen={isNewArticleModalOpen}

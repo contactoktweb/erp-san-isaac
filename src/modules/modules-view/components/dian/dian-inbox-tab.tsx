@@ -27,6 +27,7 @@ import { DateRangeFilter, type DateRange } from '@/components/ui/date-range-filt
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency, formatDate } from '@/lib/config'
+import { RecordLifecycleActions } from '../shared/record-lifecycle-actions'
 import {
   DIAN_DOC_TYPE_OPTIONS,
   DIAN_STATUS_OPTIONS,
@@ -59,6 +60,7 @@ interface DianInboxTabProps {
     concept: string,
     reason: string
   ) => void
+  onDeleteDocument?: (docId: string) => void
 }
 
 const CREDIT_NOTE_CONCEPTS = [
@@ -86,6 +88,7 @@ export function DianInboxTab({
   onDownloadMock,
   onRetransmitRejected,
   onCreateCreditNote,
+  onDeleteDocument,
 }: DianInboxTabProps) {
   const searchInputId = useId()
   const docTypeSelectId = useId()
@@ -475,6 +478,17 @@ export function DianInboxTab({
                               <AlertCircle className="h-3 w-3 mr-1" aria-hidden="true" />
                               Ver Error y Corregir
                             </Button>
+                          )}
+
+                          {onDeleteDocument && (
+                            <RecordLifecycleActions
+                              recordLabel={`${doc.documentNumber} (${doc.documentType})`}
+                              recordKind="transaction"
+                              hasHistory={isAccepted}
+                              historyDetail="Documento validado ante la DIAN con CUFE/CUNE/CUDE oficial"
+                              hide={{ edit: true, toggle: true, void: true }}
+                              onDelete={() => onDeleteDocument(doc.id)}
+                            />
                           )}
                         </div>
                       </td>

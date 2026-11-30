@@ -17,6 +17,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { ProductionOrder } from '@/database/schemas'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/config'
+import { getNumericParameter } from '@/lib/system-parameters'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 import { PriceSimulatorPanel } from './production/price-simulator-panel'
 import {
   NewProductionOrderModal,
@@ -34,6 +38,7 @@ interface Props {
 }
 
 export function ProductionComplexView({ orders }: Props) {
+  useSystemParameters()
   const [activeTab, setActiveTab] = useState<'orders' | 'costSheet'>('orders')
 
   const [localOrders, setLocalOrders] = useState<ProductionOrder[]>(orders)
@@ -43,6 +48,9 @@ export function ProductionComplexView({ orders }: Props) {
   const [localSheets, setLocalSheets] = useState<TechnicalSheet[]>(INITIAL_TECHNICAL_SHEETS)
   const [selectedSheetId, setSelectedSheetId] = useState<string>(INITIAL_TECHNICAL_SHEETS[0].id)
   const [isNewSheetModalOpen, setIsNewSheetModalOpen] = useState(false)
+  const [editingOrder, setEditingOrder] = useState<ProductionOrder | null>(null)
+  const [editingSheet, setEditingSheet] = useState<TechnicalSheet | null>(null)
+  const [inactiveSheetIds, setInactiveSheetIds] = useState<Set<string>>(new Set())
 
   const [feedbackMessage, setFeedbackMessage] = useState<{
     type: 'success' | 'error'
@@ -88,6 +96,82 @@ export function ProductionComplexView({ orders }: Props) {
     setFeedbackMessage({ type: 'success', text: msg })
     toast.success(msg)
     setIsNewSheetModalOpen(false)
+  }
+
+  function handleEditOrder(values: Record<string, string>) {
+    if (!editingOrder) return
+    setLocalOrders((prev) =>
+      prev.map((o) =>
+        o.id === editingOrder.id
+          ? {
+              ...o,
+              plannedQuantity: Math.round(Number(values.plannedQuantity)),
+              targetBatch: values.targetBatch.trim().toUpperCase(),
+              estimatedCostCOP: Math.round(Number(values.estimatedCostCOP)),
+            }
+          : o,
+      ),
+    )
+    toast.success(`Orden ${editingOrder.orderNumber} actualizada.`)
+    setEditingOrder(null)
+  }
+
+  function handleDeleteOrder(order: ProductionOrder) {
+    setLocalOrders((prev) => prev.filter((o) => o.id !== order.id))
+  }
+
+  function handleVoidOrder(order: ProductionOrder) {
+    setLocalOrders((prev) =>
+      prev.map((o) => (o.id === order.id ? { ...o, status: 'Suspendida' } : o)),
+    )
+  }
+
+  function handleAdvanceOrderStatus(order: ProductionOrder, nextStatus: 'En proceso' | 'Terminada') {
+    const nextAccounting =
+      nextStatus === 'En proceso' ? 'En proceso (PUC 1410)' : 'Terminada en Bodega (PUC 1430)'
+    setLocalOrders((prev) =>
+      prev.map((o) =>
+        o.id === order.id
+          ? {
+              ...o,
+              status: nextStatus,
+              accountingStatus: nextAccounting,
+              producedQuantity: nextStatus === 'Terminada' ? o.plannedQuantity : o.producedQuantity,
+              realCostCOP: nextStatus === 'Terminada' ? (o.realCostCOP ?? o.estimatedCostCOP) : o.realCostCOP,
+            }
+          : o,
+      ),
+    )
+    toast.success(`Orden ${order.orderNumber} avanzada a "${nextStatus}" (${nextAccounting}).`)
+  }
+
+  function handleEditSheet(values: Record<string, string>) {
+    if (!editingSheet) return
+    setLocalSheets((prev) =>
+      prev.map((s) =>
+        s.id === editingSheet.id
+          ? { ...s, productName: values.productName.trim(), baseUnitLabel: values.baseUnitLabel.trim() }
+          : s,
+      ),
+    )
+    toast.success(`Ficha técnica ${editingSheet.formulaCode} actualizada.`)
+    setEditingSheet(null)
+  }
+
+  function handleToggleSheet(sheet: TechnicalSheet) {
+    setInactiveSheetIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(sheet.id)) next.delete(sheet.id)
+      else next.add(sheet.id)
+      return next
+    })
+  }
+
+  function handleDeleteSheet(sheet: TechnicalSheet) {
+    const remaining = localSheets.filter((s) => s.id !== sheet.id)
+    if (remaining.length === 0) return
+    setLocalSheets(remaining)
+    setSelectedSheetId(remaining[0].id)
   }
 
   return (
@@ -192,7 +276,7 @@ export function ProductionComplexView({ orders }: Props) {
 
           <div className="rounded-lg border border-sky-500/20 bg-sky-50/50 p-3 text-xs text-sky-950 dark:bg-sky-950/20 dark:text-sky-200">
             <strong>Comparativo Costo Estimado vs. Real y Estado Contable (Numerales 6, 7 y 40):</strong>{' '}
-            Control de merma con semáforo de eficiencia (En estándar, Variación 1-5%, Sobrecosto &gt;5%). Estado contable dispara el traslado automático a{' '}
+            Control de merma con semáforo de eficiencia (En estándar, Variación {getNumericParameter('produccion.semaforo_variacion_amarillo')}-{getNumericParameter('produccion.semaforo_variacion_rojo')}%, Sobrecosto &gt;{getNumericParameter('produccion.semaforo_variacion_rojo')}%). Estado contable dispara el traslado automático a{' '}
             <em>Producto en Proceso (PUC 141001)</em> y posterior habilitación del Lote terminado en{' '}
             <em>Bodega (PUC 143005)</em>.
           </div>
@@ -210,12 +294,13 @@ export function ProductionComplexView({ orders }: Props) {
                   <th scope="col" className="px-3 py-2.5 text-center">Variación / Eficiencia</th>
                   <th scope="col" className="px-3 py-2.5">Lote / Fecha</th>
                   <th scope="col" className="px-3 py-2.5">Estado Operativo y Contable</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                    <td colSpan={10} className="px-4 py-8 text-center text-xs text-muted-foreground">
                       No se encontraron órdenes de producción para el criterio de búsqueda.
                     </td>
                   </tr>
@@ -227,8 +312,10 @@ export function ProductionComplexView({ orders }: Props) {
                       ((costDiff / o.estimatedCostCOP) * 100).toFixed(1)
                     )
 
-                    const isOvercost = variationPercent > 5
-                    const isModerate = variationPercent > 1 && variationPercent <= 5
+                    const isOvercost = variationPercent > getNumericParameter('produccion.semaforo_variacion_rojo')
+                    const isModerate =
+                      variationPercent > getNumericParameter('produccion.semaforo_variacion_amarillo') &&
+                      variationPercent <= getNumericParameter('produccion.semaforo_variacion_rojo')
 
                     return (
                       <tr key={o.id} className="hover:bg-muted/30">
@@ -301,6 +388,43 @@ export function ProductionComplexView({ orders }: Props) {
                             {formatAccountingStatusDisplay(o.accountingStatus)}
                           </Badge>
                         </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap items-center justify-end gap-1">
+                            {o.status === 'Programada' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-[0.6875rem]"
+                                onClick={() => handleAdvanceOrderStatus(o, 'En proceso')}
+                              >
+                                Iniciar (1410)
+                              </Button>
+                            )}
+                            {o.status === 'En proceso' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-[0.6875rem] text-emerald-700"
+                                onClick={() => handleAdvanceOrderStatus(o, 'Terminada')}
+                              >
+                                Terminar (1430)
+                              </Button>
+                            )}
+                            <RecordLifecycleActions
+                              recordLabel={`Orden ${o.orderNumber}`}
+                              recordKind="transaction"
+                              hasHistory={o.status !== 'Programada'}
+                              historyDetail="la orden ya fue iniciada y tiene consumos / asientos PUC 141001"
+                              voidLabel="Anular OP"
+                              hide={{ edit: o.status === 'Terminada', void: o.status === 'Programada' || o.status === 'Suspendida' }}
+                              onEdit={() => setEditingOrder(o)}
+                              onDelete={() => handleDeleteOrder(o)}
+                              onVoid={() => handleVoidOrder(o)}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     )
                   })
@@ -317,6 +441,26 @@ export function ProductionComplexView({ orders }: Props) {
           aria-label="Hoja de Costos Paramétrica y Simulador de Precios"
           className="flex flex-col gap-4"
         >
+          {/* Ciclo de vida de la ficha técnica seleccionada */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-xs">
+            <span className="font-semibold text-foreground">
+              Ficha {activeSheet.formulaCode}
+              {inactiveSheetIds.has(activeSheet.id) && (
+                <Badge variant="muted" className="ml-2 text-[0.625rem]">Inactiva (receta obsoleta)</Badge>
+              )}
+            </span>
+            <RecordLifecycleActions
+              recordLabel={`Ficha ${activeSheet.formulaCode}`}
+              recordKind="master"
+              isActive={!inactiveSheetIds.has(activeSheet.id)}
+              hasHistory={localOrders.some((o) => o.formulaCode === activeSheet.formulaCode)}
+              historyDetail="existen órdenes de producción asociadas a esta receta"
+              onEdit={() => setEditingSheet(activeSheet)}
+              onToggleActive={() => handleToggleSheet(activeSheet)}
+              onDelete={() => handleDeleteSheet(activeSheet)}
+            />
+          </div>
+
           {/* Barra de selección de Producto / Receta y botón + Nueva Ficha Técnica */}
           <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3.5 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-1 flex-col gap-1.5 sm:max-w-md">
@@ -431,6 +575,42 @@ export function ProductionComplexView({ orders }: Props) {
       )}
 
       {/* Modales */}
+      {editingOrder && (
+        <RecordEditModal
+          title={`Editar orden ${editingOrder.orderNumber}`}
+          initialValues={{
+            orderNumber: editingOrder.orderNumber,
+            plannedQuantity: String(editingOrder.plannedQuantity),
+            targetBatch: editingOrder.targetBatch,
+            estimatedCostCOP: String(editingOrder.estimatedCostCOP),
+          }}
+          fields={[
+            { name: 'orderNumber', label: 'No. Orden', readOnly: true },
+            { name: 'plannedQuantity', label: 'Cantidad programada (uds)', type: 'number', min: 1, step: 1, required: true },
+            { name: 'targetBatch', label: 'Lote destino', required: true },
+            { name: 'estimatedCostCOP', label: 'Costo estimado (COP)', type: 'number', min: 1, step: 1, required: true },
+          ]}
+          onClose={() => setEditingOrder(null)}
+          onSave={handleEditOrder}
+        />
+      )}
+      {editingSheet && (
+        <RecordEditModal
+          title={`Editar ficha ${editingSheet.formulaCode}`}
+          initialValues={{
+            formulaCode: editingSheet.formulaCode,
+            productName: editingSheet.productName,
+            baseUnitLabel: editingSheet.baseUnitLabel,
+          }}
+          fields={[
+            { name: 'formulaCode', label: 'Código de ficha', readOnly: true },
+            { name: 'productName', label: 'Producto', required: true },
+            { name: 'baseUnitLabel', label: 'Unidad base de la receta', required: true },
+          ]}
+          onClose={() => setEditingSheet(null)}
+          onSave={handleEditSheet}
+        />
+      )}
       {isNewOrderModalOpen && (
         <NewProductionOrderModal
           isOpen={isNewOrderModalOpen}

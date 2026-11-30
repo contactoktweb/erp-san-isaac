@@ -7,6 +7,7 @@ import {
   getModulesByArea,
   MODULE_AREAS,
   type ModuleItem,
+  type ModuleStatus,
 } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
@@ -87,7 +88,7 @@ export async function ModuleIndex() {
 
 function ModuleRow({ item }: { item: ModuleItem }) {
   const Icon = item.icon
-  const isDevelopment = item.status === 'En desarrollo'
+  const isActiveModule = item.status === 'Fase 3' || item.status === 'En desarrollo'
 
   return (
     <div className="group flex flex-col gap-3 p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 sm:py-4">
@@ -121,7 +122,7 @@ function ModuleRow({ item }: { item: ModuleItem }) {
           href={`/dashboard/${item.slug}`}
           className={cn(
             'inline-flex items-center gap-1 text-sm font-medium transition-colors hover:underline',
-            isDevelopment
+            isActiveModule
               ? 'text-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
@@ -135,7 +136,18 @@ function ModuleRow({ item }: { item: ModuleItem }) {
   )
 }
 
-function StatusBadge({ status }: { status: 'En desarrollo' | 'Próximamente' }) {
+function StatusBadge({ status }: { status: ModuleStatus }) {
+  if (status === 'Fase 3') {
+    return (
+      <Badge
+        variant="outline"
+        className="border-emerald-300 bg-emerald-50 font-medium text-emerald-900"
+      >
+        Fase 3 · Vista lista
+      </Badge>
+    )
+  }
+
   if (status === 'En desarrollo') {
     return (
       <Badge

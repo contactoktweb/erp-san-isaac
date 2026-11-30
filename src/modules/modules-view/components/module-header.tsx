@@ -4,6 +4,7 @@ import type { ModuleItem } from '@/lib/modules'
 
 export function ModuleHeader({ module }: { module: ModuleItem }) {
   const Icon = module.icon
+  const isPhase3 = module.status === 'Fase 3'
   const isDevelopment = module.status === 'En desarrollo'
 
   return (
@@ -28,7 +29,14 @@ export function ModuleHeader({ module }: { module: ModuleItem }) {
         </div>
 
         <div>
-          {isDevelopment ? (
+          {isPhase3 ? (
+            <Badge
+              variant="outline"
+              className="border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900"
+            >
+              Fase 3 · Vista lista
+            </Badge>
+          ) : isDevelopment ? (
             <Badge
               variant="outline"
               className="border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"

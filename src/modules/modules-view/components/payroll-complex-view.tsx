@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { PayrollWorker } from '@/database/schemas'
 import { formatCurrency } from '@/lib/config'
-import { ART_114_1_SMMLV_LIMIT, FISCAL_PARAMETERS } from '@/lib/fiscal-parameters'
+import { FISCAL_PARAMETERS, getArt114SmmlvLimit } from '@/lib/fiscal-parameters'
 import { NewWorkerModal } from './payroll/new-worker-modal'
 import { PayrollAccountingTab } from './payroll/payroll-accounting-tab'
 import {
@@ -39,6 +39,8 @@ import {
   type PayrollTab,
 } from './payroll/payroll-calculations'
 import { PayrollPilaTab } from './payroll/payroll-pila-tab'
+import { RecordEditModal } from './shared/record-edit-modal'
+import { RecordLifecycleActions } from './shared/record-lifecycle-actions'
 import { RegisterNovedadModal } from './payroll/register-novedad-modal'
 
 interface PayrollComplexViewProps {
@@ -76,6 +78,7 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
   const [transmittedNotice, setTransmittedNotice] = useState<string | null>(null)
   const [isNewWorkerModalOpen, setIsNewWorkerModalOpen] = useState(false)
   const [isNovedadModalOpen, setIsNovedadModalOpen] = useState(false)
+  const [editingWorker, setEditingWorker] = useState<PayrollWorker | null>(null)
 
   const selectedPeriod =
     PAYROLL_PERIOD_OPTIONS.find((p) => p.id === selectedPeriodId) ?? PAYROLL_PERIOD_OPTIONS[0]
@@ -126,6 +129,36 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
     setTransmittedNotice(msg)
     toast.success(`Lote DIAN preparado (${localWorkers.length} documentos XML/CUNE).`)
     setTimeout(() => setTransmittedNotice(null), 6000)
+  }
+
+  const handleEditWorker = (values: Record<string, string>) => {
+    if (!editingWorker) return
+    setLocalWorkers((prev) =>
+      prev.map((w) =>
+        w.id === editingWorker.id
+          ? {
+              ...w,
+              jobTitle: values.jobTitle.trim(),
+              contractType: values.contractType.trim(),
+              baseSalaryCOP: Math.round(Number(values.baseSalaryCOP)),
+              eps: values.eps.trim(),
+              pensionFund: values.pensionFund.trim(),
+            }
+          : w,
+      ),
+    )
+    toast.success(`Contrato de ${editingWorker.fullName} actualizado.`)
+    setEditingWorker(null)
+  }
+
+  const handleToggleWorker = (worker: PayrollWorker) => {
+    setLocalWorkers((prev) =>
+      prev.map((w) => (w.id === worker.id ? { ...w, status: w.status === 'Activo' ? 'Retirado' : 'Activo' } : w)),
+    )
+  }
+
+  const handleDeleteWorker = (worker: PayrollWorker) => {
+    setLocalWorkers((prev) => prev.filter((w) => w.id !== worker.id))
   }
 
   const handleCreateWorker = (newWorker: PayrollWorker) => {
@@ -250,7 +283,7 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
             SMMLV {formatCurrency(FISCAL_PARAMETERS.smmlvCOP)} · Aux. Transporte ref.{' '}
             {formatCurrency(FISCAL_PARAMETERS.transportAllowanceCOP)}{' '}
             <span className="italic">(valor hipotético para nuevos contratos)</span> · Límite Art.
-            114-1 E.T.: {ART_114_1_SMMLV_LIMIT} SMMLV ({formatCurrency(art114ThresholdCOP)}).
+            114-1 E.T.: {getArt114SmmlvLimit()} SMMLV ({formatCurrency(art114ThresholdCOP)}).
           </span>
         </div>
         <span className="font-mono text-foreground">
@@ -455,7 +488,7 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
                               variant="outline"
                               className="text-[11px] text-amber-700 border-amber-300"
                             >
-                              No exento (≥10 SMMLV)
+                              No exento (≥{getArt114SmmlvLimit()} SMMLV)
                             </Badge>
                           )}
                         </td>
@@ -491,6 +524,16 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
                               <Send className="h-3 w-3 mr-1" aria-hidden="true" />
                               DIAN
                             </Button>
+                            <RecordLifecycleActions
+                              recordLabel={`Contrato ${worker.employeeCode}`}
+                              recordKind="master"
+                              isActive={worker.status === 'Activo'}
+                              hasHistory={workerNovCount > 0}
+                              historyDetail={`${workerNovCount} novedades de nómina registradas`}
+                              onEdit={() => setEditingWorker(worker)}
+                              onToggleActive={() => handleToggleWorker(worker)}
+                              onDelete={() => handleDeleteWorker(worker)}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -742,6 +785,29 @@ export function PayrollComplexView({ workers }: PayrollComplexViewProps) {
       </Tabs>
 
       {/* Modales operativos de Fase 2 (estado local) */}
+      {editingWorker && (
+        <RecordEditModal
+          title={`Editar contrato ${editingWorker.employeeCode}`}
+          initialValues={{
+            fullName: editingWorker.fullName,
+            jobTitle: editingWorker.jobTitle,
+            contractType: editingWorker.contractType,
+            baseSalaryCOP: String(editingWorker.baseSalaryCOP),
+            eps: editingWorker.eps,
+            pensionFund: editingWorker.pensionFund,
+          }}
+          fields={[
+            { name: 'fullName', label: 'Trabajador', readOnly: true },
+            { name: 'jobTitle', label: 'Cargo', required: true },
+            { name: 'contractType', label: 'Tipo de contrato', required: true },
+            { name: 'baseSalaryCOP', label: 'Salario básico mensual (COP)', type: 'number', min: 1, step: 1000, required: true },
+            { name: 'eps', label: 'EPS', required: true },
+            { name: 'pensionFund', label: 'Fondo de pensión', required: true },
+          ]}
+          onClose={() => setEditingWorker(null)}
+          onSave={handleEditWorker}
+        />
+      )}
       {isNewWorkerModalOpen && (
         <NewWorkerModal
           isOpen={isNewWorkerModalOpen}

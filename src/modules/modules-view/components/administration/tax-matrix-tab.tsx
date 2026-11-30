@@ -54,10 +54,11 @@ export interface TaxRule {
   creditAccount: string
   creditDescription?: string
   isActive: boolean
+  hasTransactions?: boolean
 }
 
 export interface TaxAuditPayload {
-  action: 'TAX_RULE_CREATED' | 'TAX_RULE_UPDATED' | 'TAX_RULE_TOGGLED' | 'UVT_UPDATED'
+  action: 'TAX_RULE_CREATED' | 'TAX_RULE_UPDATED' | 'TAX_RULE_TOGGLED' | 'TAX_RULE_DELETED' | 'UVT_UPDATED'
   entityId: string
   details: string
 }
@@ -375,6 +376,10 @@ export function TaxMatrixTab({
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
+    setUvtInput(String(uvtValue))
+  }, [uvtValue])
+
+  useEffect(() => {
     if (!isModalOpen) return
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -447,6 +452,24 @@ export function TaxMatrixTab({
       action: 'TAX_RULE_TOGGLED',
       entityId: rule.id,
       details: `Concepto tributario "${rule.concept}" cambiado a estado ${nextActive ? 'ACTIVO' : 'INACTIVO'}`,
+    })
+  }
+
+  function handleDeleteRule(rule: TaxRule) {
+    // Reglas semilla nacen con historial contable; solo borradores creados sin uso pueden eliminarse
+    const isSeedOrUsed = rule.hasTransactions ?? rule.id.startsWith('tax-')
+    if (isSeedOrUsed) {
+      toast.error(
+        `No se puede eliminar "${rule.concept}" porque ya tiene causaciones o comprobantes asociados (ON DELETE RESTRICT). Use Desactivar.`,
+      )
+      return
+    }
+    onTaxRulesChange((prev) => prev.filter((item) => item.id !== rule.id))
+    toast.success(`Concepto tributario "${rule.concept}" eliminado definitivamente.`)
+    onAuditEvent?.({
+      action: 'TAX_RULE_DELETED',
+      entityId: rule.id,
+      details: `Eliminación física de concepto tributario sin movimientos "${rule.concept}".`,
     })
   }
 
@@ -849,6 +872,17 @@ export function TaxMatrixTab({
                           <span className="hidden sm:inline">
                             {rule.isActive ? 'Desactivar' : 'Activar'}
                           </span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteRule(rule)}
+                          title={`Eliminar ${rule.concept}`}
+                          className="h-7 px-2 text-xs gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          <span className="hidden sm:inline">Eliminar</span>
                         </Button>
                       </div>
                     </td>

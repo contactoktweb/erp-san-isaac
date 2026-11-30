@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { DianDocument } from '@/database/schemas'
 import { formatCurrency } from '@/lib/config'
 import { DIAN_RESOLUTIONS, getResolutionStatus } from '@/lib/dian-resolutions'
+import { useSystemParameters } from '@/lib/system-parameters/use-system-parameters'
 import { DianCertificateTab } from './dian/dian-certificate-tab'
 import { DianInboxTab } from './dian/dian-inbox-tab'
 import { DianResolutionsTab } from './dian/dian-resolutions-tab'
@@ -53,6 +54,7 @@ function formatCurrentTimeCO(): string {
 }
 
 export function DianComplexView({ documents }: DianComplexViewProps) {
+  useSystemParameters()
   const [localDocs, setLocalDocs] = useState<DianDocumentRecord[]>(() =>
     documents.map(toLocalDocumentRecord)
   )
@@ -227,6 +229,10 @@ export function DianComplexView({ documents }: DianComplexViewProps) {
     )
   }
 
+  const handleDeleteDocument = (docId: string) => {
+    setLocalDocs((prev) => prev.filter((doc) => doc.id !== docId))
+  }
+
   const handleEnvironmentChange = (nextEnv: DianEnvironmentKey) => {
     setEnvironment(nextEnv)
     toast.info(`Ambiente DIAN cambiado a ${DIAN_ENVIRONMENTS[nextEnv].label} (sesión local).`)
@@ -386,6 +392,7 @@ export function DianComplexView({ documents }: DianComplexViewProps) {
             onDownloadMock={handleDownloadMock}
             onRetransmitRejected={handleRetransmitRejected}
             onCreateCreditNote={handleCreateCreditNote}
+            onDeleteDocument={handleDeleteDocument}
           />
         </TabsContent>
 
